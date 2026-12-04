@@ -1,12 +1,9 @@
 import { type ChangeEvent, type FormEvent, type SyntheticEvent, useEffect, useMemo, useState } from "react";
-import { setSiteLanguage } from "../utils/siteRouter";
+import { buildHref, setSiteLanguage } from "../utils/siteRouter";
 import { defaultLanguage, isLanguageCode, type LanguageCode } from "../data/brainall";
 import {
-  checkNoticeAdminSession,
   fetchNoticePosts,
   getNoticePosts,
-  loginNoticeAdmin,
-  logoutNoticeAdmin,
   makeNoticeId,
   noticeCategoryKickers,
   noticeCategoryLabels,
@@ -30,6 +27,7 @@ import "../styles/renewal-notices.css";
 
 type RenewalNoticePageProps = {
   route: string;
+  admin?: {local:boolean};
 };
 
 type NoticeCopy = {
@@ -41,14 +39,8 @@ type NoticeCopy = {
   backToList: string;
   notFound: string;
   notFoundDescription: string;
-  loginTitle: string;
-  loginDescription: string;
-  id: string;
-  password: string;
-  login: string;
-  loginFailed: string;
+  adminTitle: string;
   loginChecking: string;
-  logout: string;
   newPost: string;
   restoreDefaults: string;
   restoreConfirm: string;
@@ -106,14 +98,8 @@ const noticeCopy: Record<RenewalLanguage, NoticeCopy> = {
     backToList: "공지사항 목록",
     notFound: "게시글을 찾을 수 없습니다.",
     notFoundDescription: "삭제되었거나 주소가 변경된 게시글입니다.",
-    loginTitle: "공지사항 관리",
-    loginDescription: "관리자 계정으로 로그인하면 게시글 작성·수정·게시 중지·삭제를 관리할 수 있습니다.",
-    id: "관리자 아이디",
-    password: "비밀번호",
-    login: "로그인",
-    loginFailed: "아이디 또는 비밀번호를 확인해 주세요.",
+    adminTitle: "공지사항 관리",
     loginChecking: "권한을 확인하고 있습니다.",
-    logout: "로그아웃",
     newPost: "새 게시글",
     restoreDefaults: "초기 게시글 복원",
     restoreConfirm: "현재 게시글을 초기 목록으로 복원할까요? 이 작업은 취소할 수 없습니다.",
@@ -160,14 +146,8 @@ const noticeCopy: Record<RenewalLanguage, NoticeCopy> = {
     backToList: "All notices",
     notFound: "This post is not available.",
     notFoundDescription: "It may have been removed or its address may have changed.",
-    loginTitle: "Notice management",
-    loginDescription: "Sign in to create, edit, unpublish, and delete notices.",
-    id: "Administrator ID",
-    password: "Password",
-    login: "Sign in",
-    loginFailed: "Check your administrator ID and password.",
+    adminTitle: "Notice management",
     loginChecking: "Checking access...",
-    logout: "Sign out",
     newPost: "New post",
     restoreDefaults: "Restore default posts",
     restoreConfirm: "Restore the initial notice list? This cannot be undone.",
@@ -214,14 +194,8 @@ const noticeCopy: Record<RenewalLanguage, NoticeCopy> = {
     backToList: "お知らせ一覧",
     notFound: "記事が見つかりません。",
     notFoundDescription: "削除されたか、URLが変更された可能性があります。",
-    loginTitle: "お知らせ管理",
-    loginDescription: "管理者アカウントでログインすると、記事の作成・編集・非公開化・削除ができます。",
-    id: "管理者ID",
-    password: "パスワード",
-    login: "ログイン",
-    loginFailed: "管理者IDまたはパスワードをご確認ください。",
+    adminTitle: "お知らせ管理",
     loginChecking: "権限を確認しています...",
-    logout: "ログアウト",
     newPost: "新規記事",
     restoreDefaults: "初期記事に戻す",
     restoreConfirm: "現在の記事を初期状態に戻しますか？この操作は元に戻せません。",
@@ -374,21 +348,18 @@ function handleNoticeImageError(event: SyntheticEvent<HTMLImageElement>, post: N
   image.src = noticePostFallbackImage(post);
 }
 
-export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
+export default function RenewalNoticePage({ route, admin }: RenewalNoticePageProps) {
   const [language, setLanguage] = useState<RenewalLanguage>(() => {
     const stored = window.localStorage.getItem("seoulind-language");
     return isLanguageCode(stored) ? stored : defaultLanguage;
   });
   const [posts, setPosts] = useState<NoticePost[]>(() => sortNoticePosts(getNoticePosts()));
   const [isLoading, setIsLoading] = useState(true);
-  const [isAuthChecking, setIsAuthChecking] = useState(false);
-  const [isAuthed, setIsAuthed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [loginForm, setLoginForm] = useState({ id: "", password: "" });
   const [draft, setDraft] = useState<NoticePost>(createEmptyNotice);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -396,7 +367,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
   const [adminReloadKey, setAdminReloadKey] = useState(0);
 
   const parts = route.split("/");
-  const isAdminRoute = parts[2] === "admin";
+  const isAdminRoute = Boolean(admin);
   const postId = isAdminRoute ? "" : parts[2] ?? "";
   const copy = noticeCopy[language];
   const sortedPosts = useMemo(() => sortNoticePosts(posts), [posts]);
@@ -466,36 +437,6 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     }
 
     let active = true;
-    setIsAuthChecking(true);
-
-    void checkNoticeAdminSession()
-      .then((authed) => {
-        if (active) {
-          setIsAuthed(authed);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setIsAuthed(false);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setIsAuthChecking(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [isAdminRoute]);
-
-  useEffect(() => {
-    if (!isAdminRoute || !isAuthed) {
-      return;
-    }
-
-    let active = true;
     setIsLoading(true);
     setError("");
     void fetchNoticePosts({ includeUnpublished: true })
@@ -518,7 +459,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     return () => {
       active = false;
     };
-  }, [adminReloadKey, copy.loadError, isAdminRoute, isAuthed]);
+  }, [adminReloadKey, copy.loadError, isAdminRoute]);
 
   useEffect(() => {
     if (!isAdminRoute || isCreating || editingId || sortedPosts.length === 0) {
@@ -562,41 +503,6 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
         },
       },
     }));
-  };
-
-  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsBusy(true);
-    setError("");
-    setStatus("");
-
-    try {
-      const authed = await loginNoticeAdmin(loginForm.id, loginForm.password);
-      if (!authed) {
-        setError(copy.loginFailed);
-        return;
-      }
-
-      setLoginForm({ id: "", password: "" });
-      setIsLoading(true);
-      setIsAuthed(true);
-    } catch {
-      setError(copy.loginFailed);
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    setIsBusy(true);
-    try {
-      await logoutNoticeAdmin();
-      setIsAuthed(false);
-      setStatus("");
-      setError("");
-    } finally {
-      setIsBusy(false);
-    }
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -688,7 +594,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     setStatus("");
 
     try {
-      const imageUrl = await uploadNoticeImage(file, setUploadProgress);
+      const imageUrl = await uploadNoticeImage(file, Boolean(admin?.local), setUploadProgress);
       setDraft((current) => ({
         ...current,
         image: imageUrl,
@@ -709,7 +615,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
           <p className="notice-masthead__eyebrow">{copy.eyebrow}</p>
           <h1>{copy.title}</h1>
           <p>{copy.description}</p>
-          <a className="notice-masthead__manage" href="/company/notices/admin">
+          <a className="notice-masthead__manage" href={buildHref("admin/notices", language)}>
             {copy.manage}
             <span aria-hidden="true">→</span>
           </a>
@@ -768,7 +674,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     <article className="notice-detail">
       <div className="notice-detail__topbar">
         <a href="/company/notices">← {copy.backToList}</a>
-        <a href="/company/notices/admin">{copy.manage}</a>
+        <a href={buildHref("admin/notices", language)}>{copy.manage}</a>
       </div>
       <header className="notice-detail__header">
         <div>
@@ -800,51 +706,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     </section>
   );
 
-  const loginContent = (
-    <section className="notice-admin-login">
-      <div>
-        <p>{copy.eyebrow}</p>
-        <h1>{copy.loginTitle}</h1>
-        <span>{copy.loginDescription}</span>
-      </div>
-      <form onSubmit={handleLogin}>
-        <label>
-          <span>{copy.id}</span>
-          <input
-            autoComplete="username"
-            onChange={(event) =>
-              setLoginForm((current) => ({ ...current, id: event.target.value }))
-            }
-            required
-            value={loginForm.id}
-          />
-        </label>
-        <label>
-          <span>{copy.password}</span>
-          <input
-            autoComplete="current-password"
-            onChange={(event) =>
-              setLoginForm((current) => ({ ...current, password: event.target.value }))
-            }
-            required
-            type="password"
-            value={loginForm.password}
-          />
-        </label>
-        {error ? <p className="notice-feedback notice-feedback--error">{error}</p> : null}
-        <button disabled={isBusy} type="submit">
-          {copy.login}
-          <span aria-hidden="true">→</span>
-        </button>
-      </form>
-    </section>
-  );
-
-  const adminContent = isAuthChecking ? (
-    <div className="notice-admin-loading">{copy.loginChecking}</div>
-  ) : !isAuthed ? (
-    loginContent
-  ) : isLoading ? (
+  const adminContent = isLoading ? (
     <div className="notice-admin-loading">
       <p>{error || copy.loginChecking}</p>
       {error ? (
@@ -859,9 +721,6 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
           >
             {copy.retryLoad}
           </button>
-          <button className="notice-button notice-button--outline" onClick={handleLogout} type="button">
-            {copy.logout}
-          </button>
         </div>
       ) : null}
     </div>
@@ -870,14 +729,11 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
       <header className="notice-admin__header">
         <div>
           <p>{copy.eyebrow}</p>
-          <h1>{copy.loginTitle}</h1>
+          <h1>{copy.adminTitle}</h1>
         </div>
         <div className="notice-admin__header-actions">
           <button className="notice-button notice-button--outline" onClick={handleReset} type="button">
             {copy.restoreDefaults}
-          </button>
-          <button className="notice-button notice-button--outline" onClick={handleLogout} type="button">
-            {copy.logout}
           </button>
         </div>
       </header>
@@ -1085,6 +941,8 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
     </section>
   );
 
+  if (isAdminRoute) return <div className="renewal-notice-page admin-notices">{adminContent}</div>;
+
   return (
     <div className="renewal-notice-page">
       <RenewalSiteHeader
@@ -1093,7 +951,7 @@ export default function RenewalNoticePage({ route }: RenewalNoticePageProps) {
         onLanguageChange={setLanguage}
       />
       <main className="notice-route">
-        {isAdminRoute ? adminContent : postId ? detailContent : listContent}
+        {postId ? detailContent : listContent}
       </main>
       <RenewalSiteFooter language={language} />
     </div>

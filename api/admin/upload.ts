@@ -1,12 +1,12 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { requireAdmin } from "../../server/auth.js";
+import { hostedAdmin } from "../../server/reportHttp.js";
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
   if (request.method !== "POST") return response.status(405).json({ error: "Method not allowed" });
-  if (!requireAdmin(request, response)) return;
 
   try {
+    if (!(await hostedAdmin().isAdmin(request))) return response.status(401).json({error:"Unauthorized"});
     const result = await handleUpload({
       request,
       body: request.body as HandleUploadBody,

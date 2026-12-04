@@ -7345,6 +7345,43 @@
   -webkit-appearance: none;
 }
 
+.renewal-sub-contact__report {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 18px 20px;
+  border-left: 3px solid var(--renewal-orange);
+  background: #fff;
+  color: #292725;
+  font-size: 0.8rem;
+}
+
+.renewal-sub-contact__report p {
+  flex: 1 1 280px;
+  margin: 0;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.renewal-sub-contact__report a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.renewal-sub-contact__report a svg {
+  width: 18px;
+  height: 18px;
+  color: #b94b08;
+}
+
 .renewal-sub-contact select:focus {
   border-color: var(--renewal-orange);
 }

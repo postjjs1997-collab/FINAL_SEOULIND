@@ -1,0 +1,621 @@
+#si-report {
+  --orange: #ff801f;
+  --line: #d9d8d5;
+  --ink: #171819;
+  --muted: #5c6066;
+  font:
+    15px/1.55 Pretendard,
+    "Malgun Gothic",
+    sans-serif;
+  color: var(--ink);
+  word-break: keep-all;
+  letter-spacing: -0.025em;
+  color-scheme: light;
+}
+#si-report * {
+  box-sizing: border-box;
+}
+#si-report [hidden] {
+  display: none !important;
+}
+#si-report :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  line-height: 1.4;
+}
+#si-report button,
+#si-report input,
+#si-report textarea,
+#si-report select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  margin: 0;
+  max-width: 100%;
+}
+#si-report button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+  height: auto;
+  white-space: normal;
+}
+#si-report button:focus-visible {
+  outline: 3px solid #1473c8;
+  outline-offset: 2px;
+}
+#si-report .wrap {
+  width: 88%;
+  max-width: 1120px;
+  margin: auto;
+}
+#si-report .hero {
+  background:
+    linear-gradient(90deg, rgba(10, 12, 15, 0.92) 0%, rgba(13, 15, 19, 0.77) 32%, rgba(8, 11, 14, 0.26) 78%),
+    url("../../assets/company-profile/seoul-industry-facade-sign.webp") center 46% / cover;
+  color: white;
+}
+#si-report .hero .wrap {
+  min-height: 235px;
+  padding: 37px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+#si-report .eyebrow {
+  color: var(--orange);
+  font:
+    bold 13px/1.3 Arial,
+    sans-serif;
+  letter-spacing: 0.14em;
+}
+#si-report h1 {
+  font-size: clamp(36px, 4.4vw, 58px);
+  font-weight: 800;
+  letter-spacing: -0.052em;
+  margin: 7px 0 8px;
+  line-height: 1.22;
+}
+#si-report .hero p {
+  font-size: clamp(15px, 1.35vw, 19px);
+  color: #f4f4f4;
+  font-weight: 500;
+}
+#si-report .tabs {
+  background: #1d1e20;
+  color: #c5c5c5;
+}
+#si-report .tabs .wrap {
+  display: flex;
+}
+#si-report .tabs button {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  font-weight: 650;
+  font-size: 17px;
+  padding: 18px 4px;
+  border-inline-start: 1px solid #363638;
+}
+#si-report .tabs button:last-child {
+  border-right: 1px solid #363638;
+}
+#si-report .tabs button[aria-pressed="true"] {
+  background: #121314;
+  color: #fff;
+  box-shadow: inset 0 -4px var(--orange);
+}
+#si-report .layout {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 7%;
+  padding: 42px 0 65px;
+}
+#si-report .side {
+  font-size: 15px;
+  color: var(--muted);
+}
+#si-report .side h2,
+#si-report .body h2 {
+  color: var(--ink);
+  font-weight: 770;
+  font-size: 27px;
+  letter-spacing: -0.04em;
+}
+#si-report .side h2 {
+  font-size: 23px;
+  margin: 12px 0 10px;
+}
+#si-report .side p {
+  line-height: 1.72;
+}
+#si-report .tag {
+  font: 700 12px/1.4 Arial;
+  letter-spacing: 0.12em;
+  color: #b94b08;
+}
+#si-report .rule {
+  height: 1px;
+  background: var(--line);
+  margin: 24px 0;
+}
+#si-report .side h3 {
+  font-size: 16px;
+  color: var(--ink);
+  margin: 0 0 12px;
+  font-weight: 720;
+}
+#si-report .steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 13px;
+}
+#si-report .steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#si-report .steps b {
+  font: 700 12px Arial;
+  color: #b5500f;
+}
+#si-report .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #171819;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+#si-report .side .link {
+  margin-top: 9px;
+}
+#si-report .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#si-report .small {
+  font-size: 13px;
+  color: var(--muted);
+}
+#si-report em {
+  color: #b64807;
+  font-style: normal;
+}
+#si-report .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+#si-report .modes {
+  margin: 18px 0 22px;
+}
+#si-report .modes button {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 19px 20px;
+  border: 1px solid #c6c7ca;
+  border-radius: 6px;
+  background: #fff;
+}
+#si-report .modes button[aria-pressed="true"] {
+  background: #fff6ed;
+  border: 2px solid #e76a15;
+  padding: 18px 19px;
+}
+#si-report .dot {
+  flex: 0 0 20px;
+  height: 20px;
+  border: 1.5px solid #a5a8ab;
+  border-radius: 50%;
+  margin-top: 4px;
+  background: #fff;
+}
+#si-report [aria-pressed="true"] .dot {
+  border: 6px solid #e66a14;
+}
+#si-report .modes strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 750;
+  margin-bottom: 3px;
+}
+#si-report .modes small {
+  display: block;
+  font-size: 14px;
+  color: #51555b;
+  line-height: 1.55;
+}
+#si-report .field {
+  display: block;
+  margin: 0 0 18px;
+  font-weight: 680;
+  font-size: 16px;
+}
+#si-report :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  width: 100%;
+  height: 47px;
+  border: 1px solid #cfd1d2;
+  background: #fff;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-top: 7px;
+  font-size: 15px;
+  font-weight: 400;
+  color: #4a4c4f;
+}
+#si-report .body textarea {
+  height: 126px;
+  resize: none;
+}
+#si-report ::placeholder {
+  color: #71757a;
+  opacity: 1;
+}
+#si-report .sub {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 7px 0 17px;
+}
+#si-report .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+#si-report input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  accent-color: #bf500c;
+}
+#si-report .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+#si-report .cta,
+#si-report .minor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 13px 26px;
+  border-radius: 4px;
+  background: var(--orange);
+  color: #181818;
+  font-weight: 750;
+}
+#si-report .minor {
+  border: 1px solid #c9c9c9;
+  background: #fff;
+  padding: 9px 17px;
+  font-size: 14px;
+}
+#si-report .box {
+  padding: 21px 24px;
+  background: #f5f5f3;
+  margin: 17px 0;
+  border-radius: 4px;
+  line-height: 1.7;
+}
+#si-report .box h3,
+#si-report .body h3 {
+  font-size: 18px;
+  font-weight: 730;
+  margin: 0 0 7px;
+}
+#si-report .sect {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+#si-report .admin {
+  background: #f5f5f4;
+  padding: 42px 0 60px;
+  min-height: 620px;
+}
+#si-report .admin h1 {
+  font-size: 34px;
+}
+#si-report .adminGrid {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 22px;
+  align-items: start;
+}
+#si-report .list,
+#si-report .detail {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#si-report .list button {
+  display: block;
+  width: 100%;
+  padding: 20px;
+  border-bottom: 1px solid #e3e3e3;
+}
+#si-report .list button[aria-pressed="true"] {
+  box-shadow: inset 4px 0 var(--orange);
+  background: #fff6ec;
+}
+#si-report .list strong {
+  display: block;
+  font-size: 17px;
+  margin: 9px 0 5px;
+}
+#si-report .badge {
+  font-size: 13px;
+  background: #f2eee7;
+  color: #5f4325;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-weight: 650;
+}
+#si-report .detail {
+  padding: 26px;
+}
+#si-report .detail h2 {
+  margin: 15px 0 7px;
+  font-size: 25px;
+  font-weight: 750;
+}
+#si-report .detail textarea {
+  height: 78px;
+}
+#si-report .detail .field {
+  margin: 12px 0;
+}
+@media (max-width: 1080px) {
+  #si-report .wrap {
+    width: 90%;
+  }
+  #si-report .layout {
+    gap: 5%;
+  }
+}
+@media (max-width: 900px) {
+  #si-report .layout {
+    grid-template-columns: 1fr;
+  }
+  #si-report .side {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  #si-report .side :is(.tag, .process, .rule, .sales p) {
+    display: none;
+  }
+  #si-report .side h2 {
+    font-size: 19px;
+    margin: 0 0 4px;
+  }
+  #si-report .side .link {
+    margin: 0;
+  }
+  #si-report .layout {
+    gap: 0;
+    padding: 26px 0 42px;
+  }
+  #si-report .adminGrid {
+    grid-template-columns: 1fr;
+  }
+  #si-report .hero .wrap {
+    min-height: 200px;
+  }
+}
+@media (max-width: 570px) {
+  #si-report .hero .wrap {
+    min-height: 182px;
+    padding: 26px 0;
+  }
+  #si-report .hero p {
+    max-width: 285px;
+  }
+  #si-report .tabs .wrap {
+    width: 100%;
+  }
+  #si-report .tabs button {
+    font-size: 14px;
+    padding: 15px 3px;
+  }
+  #si-report .side {
+    display: block;
+    font-size: 14px;
+  }
+  #si-report .side .link {
+    margin-top: 13px;
+  }
+  #si-report .body h2 {
+    font-size: 23px;
+  }
+  #si-report .pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  #si-report .modes {
+    gap: 10px;
+    margin-top: 14px;
+  }
+  #si-report .modes button {
+    padding: 13px 15px;
+  }
+  #si-report .modes button[aria-pressed="true"] {
+    padding: 12px 14px;
+  }
+  #si-report .modes strong {
+    font-size: 17px;
+  }
+  #si-report .modes small {
+    font-size: 13px;
+  }
+  #si-report .detail {
+    padding: 16px;
+  }
+  #si-report .cta {
+    width: 100%;
+  }
+  #si-report .eyebrow {
+    font-size: 11px;
+  }
+}
+.report-shell #main-content {
+  padding-top: 72px;
+  background: white;
+}
+#si-report {
+  background: white;
+  overflow-wrap: anywhere;
+  min-height: 65vh;
+}
+#si-report .local {
+  background: #fff0dc;
+  color: #64370e;
+  padding: 9px 5%;
+  font-size: 13px;
+  text-align: center;
+}
+#si-report fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+#si-report button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#si-report .body textarea,
+#si-report .detail textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+#si-report :is(button, input, select, textarea, a, summary):focus-visible,
+#si-report .file:focus-within {
+  outline: 3px solid #1667bd;
+  outline-offset: 3px;
+}
+#si-report .file {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+#si-report .file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+#si-report .policy {
+  margin: 18px 0;
+  background: #f6f6f5;
+  padding: 15px 18px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+#si-report summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+#si-report .policy p {
+  margin-top: 12px;
+  line-height: 1.7;
+}
+#si-report .error {
+  color: #a42012;
+  padding: 12px 14px;
+  background: #fff0eb;
+  margin: 14px 0;
+}
+#si-report .login {
+  width: min(92%, 510px);
+  margin: auto;
+  background: white;
+  padding: clamp(18px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#si-report .login h1 {
+  font-size: 29px;
+}
+#si-report .enroll {
+  margin: 20px 0;
+}
+#si-report .enroll img {
+  max-width: 100%;
+  margin: auto;
+}
+#si-report .receipt {
+  display: block;
+  font: 700 clamp(16px, 2vw, 23px)/1.5 monospace;
+  margin: 12px 0;
+  user-select: all;
+}
+#si-report .preserve {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  margin: 14px 0;
+}
+#si-report .detail .link {
+  margin: 14px 0;
+  word-break: break-all;
+}
+#si-report .adminGrid > * {
+  min-width: 0;
+}
+#si-report .actions .cta:hover {
+  background: #ff943e;
+}
+#si-report .minor:hover {
+  border-color: #555;
+}
+#si-report .side .link {
+  min-height: 36px;
+}
+#si-report .tabs button {
+  min-height: 50px;
+}
+@media (max-width: 760px) {
+  .report-shell #main-content {
+    padding-top: 64px;
+  }
+  #si-report :is(input:not([type="checkbox"]), textarea, select) {
+    font-size: 16px;
+  }
+  #si-report .admin {
+    padding: 25px 0;
+  }
+  #si-report .list {
+    max-height: 300px;
+    overflow: auto;
+  }
+  #si-report .link {
+    min-height: 44px;
+  }
+}

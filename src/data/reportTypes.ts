@@ -1,0 +1,31 @@
+export const reportKinds = ["integrity", "trade", "workplace", "hr", "safety", "information", "other"] as const;
+export const reportStates = ["received", "review", "action", "closed"] as const;
+export type ReportKind = (typeof reportKinds)[number];
+export type ReportState = (typeof reportStates)[number];
+export const maxBytes = 3_000_000;
+export const maxFiles = 3;
+export const maxText = 6000;
+export const minPassword = 12;
+export type Upload = { name: string; data: string };
+export type Summary = {
+  id: string;
+  created: number;
+  named: boolean;
+  title: string;
+  kind: ReportKind;
+  status: ReportState;
+  fileCount: number;
+};
+export type Audit = { at: number; actor: string; event: string };
+export type Detail = Summary & {
+  name: string;
+  contact: string;
+  message: string;
+  files: string[];
+  note: string;
+  reply: string;
+  version: number;
+  history: Audit[];
+};
+export type Result = { status: ReportState; reply: string };
+export type Session = { user: string | null; setup: boolean; local: boolean; days: number };

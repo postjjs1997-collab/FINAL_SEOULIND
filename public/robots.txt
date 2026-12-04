@@ -2,5 +2,9 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /company/notices/admin
+Disallow: /admin
+Disallow: /en/admin
+Disallow: /ja/admin
+Disallow: /support/report/admin
 
 Sitemap: https://www.seoulind.co.kr/sitemap.xml

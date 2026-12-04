@@ -9,13 +9,18 @@
     "build:standalone": "node scripts/build-standalone.mjs",
     "build:product-alpha": "node scripts/build-product-alpha.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.api.json --pretty false"
+    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.api.json --pretty false",
+    "test:reports": "node scripts/test-reports.mjs",
+    "test:reports:browser": "node scripts/test-reports.mjs --browser"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "@vercel/blob": "^2.6.1",
     "@vitejs/plugin-react": "^5.0.0",
     "gsap": "^3.13.0",
     "lenis": "^1.3.23",
+    "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "vite": "^7.1.0"
@@ -23,12 +28,15 @@
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@types/node": "^24.0.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vercel/node": "^5.9.5",
     "esbuild": "^0.27.0",
     "playwright-core": "^1.60.0",
     "pngjs": "^7.0.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.3"
   }
 }

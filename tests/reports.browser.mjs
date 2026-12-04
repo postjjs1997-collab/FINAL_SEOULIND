@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createServer } from "vite";
+import { chromium } from "playwright-core";
+import { TOTP, Secret } from "otpauth";
+
+const fixture = process.env.SI_TEST_ROOT;
+if (!fixture) throw Error("Use npm run test:reports:browser");
+process.env.SEOULIND_LOCAL_REPORT_DIR = fixture;
+const server = await createServer({
+  server: { host: "127.0.0.1", port: 0, open: false },
+  cacheDir: join(fixture, "vite"),
+  logLevel: "error",
+});
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ channel: process.env.SI_BROWSER || "chrome" });
+try {
+  const errors = [];
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  const field = (name) => page.locator('[name="' + name + '"]:visible');
+  const btn = (name) => page.getByRole("button", { name, exact: true });
+  const password = randomBytes(18).toString("hex"),
+    adminPassword = randomBytes(18).toString("hex");
+  await page.goto(base);
+  await page.locator(".renewal-header__contact").click();
+  await page.waitForURL("**/support/contact");
+  await page.locator(".renewal-sub-contact form").waitFor();
+  await page.locator(".renewal-sub-contact__report a").click();
+  await page.waitForURL("**/support/report");
+  await page.locator(".modes").waitFor();
+  await page.locator(".sales a").click();
+  await page.waitForURL("**/support/contact");
+  await page.locator(".renewal-sub-contact form").waitFor();
+  await page.goto(base + "support/report");
+  let receipt;
+  for (const named of [false, true]) {
+    await page.locator(".modes button").last().click();
+    await field("name").fill("테스트 담당자");
+    await field("contact").fill("tester@example.invalid");
+    if (!named) {
+      await page.locator(".modes button").first().click();
+      assert.equal(await field("name").count(), 0);
+    } else await field("consent").check();
+    await field("kind").selectOption("trade");
+    await field("title").fill(named ? "실명 예시" : "익명 예시");
+    await field("message").fill("테스트 전용 비공개 본문");
+    if (!named)
+      await page.locator("input[type=file]").setInputFiles({
+        name: "example.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7 fixture"),
+      });
+    await field("password").fill(password);
+    await field("confirm").fill(password);
+    await field("ack").check();
+    await page.locator("form .cta:visible").click();
+    const id = await page.locator(".receipt").innerText();
+    assert.match(id, /^SI-/);
+    if (!named) {
+      receipt = id;
+      await btn("새 제보").click();
+    }
+  }
+  console.log("Contact navigation and both report modes passed");
+  await page.goto(base);
+  await page.getByRole("link", { name: "관리자 로그인", exact: true }).click();
+  await page.waitForURL("**/admin");
+  await page.getByText("서울산업 관리자 최초 설정").waitFor();
+  await page.goto(base + "support/report/admin");
+  await page.waitForURL("**/admin");
+  await field("code").fill(readFileSync(join(fixture, "first-setup.txt"), "utf8").trim());
+  await field("user").fill("fixture-manager");
+  await btn("인증 앱 연결").click();
+  const secret = await page.locator(".enroll code").textContent();
+  const otp = new TOTP({ secret: Secret.fromBase32(secret) });
+  await field("password").fill(adminPassword);
+  await field("confirm").fill(adminPassword);
+  await field("otp").fill(otp.generate({ timestamp: Date.now() - 30000 }));
+  await btn("등록하고 로그인").click();
+  await page.locator(".list button").filter({ hasText: "실명 예시" }).click();
+  await page.getByText(/tester@example.invalid/).waitFor();
+  await page.locator(".list button").filter({ hasText: "익명 예시" }).click();
+  await page.getByText("익명 제보 · 인적사항 없음").waitFor();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByText(/example.pdf/).click()]);
+  assert.equal(file.suggestedFilename(), "example.pdf");
+  await field("status").selectOption("review");
+  await field("note").fill("내부 메모 예시");
+  await btn("상태·내부 메모 저장").click();
+  await page.getByText(/상태와 내부 메모를 저장했습니다/).waitFor();
+  await page.getByLabel("답변", { exact: true }).fill("처리 결과 예시");
+  page.once("dialog", (d) => d.accept());
+  await btn("답변 등록").click();
+  await page.getByText("답변을 등록했습니다.").waitFor();
+  await page.locator('.admin-bar a[href="/admin/notices"]').click();
+  await page.locator(".notice-icon-button").click();
+  await page.getByLabel("제목", { exact: true }).fill("통합 관리자 테스트 공지");
+  await page.getByLabel("요약", { exact: true }).fill("테스트 공지 요약");
+  await page.locator(".notice-editor input[type=file]").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: readFileSync("assets/seoul-industry-symbol-mask.png"),
+  });
+  await page.getByText(/이미지가 업로드되었습니다/).waitFor();
+  await page.locator(".notice-editor__submit button").click();
+  await page.getByText("게시글이 저장되었습니다.").waitFor();
+  const publicPosts = async () => (await (await page.request.get(base + "api/notices")).json()).posts;
+  assert.ok(!(await publicPosts()).some((p) => p.translations.ko.title === "통합 관리자 테스트 공지"));
+  await page.getByLabel("공개 게시", { exact: true }).check();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/api/notices") && r.request().method() === "PUT"),
+    page.locator(".notice-editor__submit button").click(),
+  ]);
+  const published = (await publicPosts()).find((p) => p.translations.ko.title === "통합 관리자 테스트 공지");
+  assert.ok(published?.image.startsWith("/api/notice-images/"));
+  assert.equal((await page.request.get(base + published.image.slice(1))).status(), 200);
+  await page.goto(base + "company/notices/admin");
+  await page.waitForURL("**/admin/notices");
+  await page.locator(".notice-admin-post").filter({ hasText: "통합 관리자 테스트 공지" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page.locator(".site-admin").evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    "mobile notice editor",
+  );
+  await page.setViewportSize({ width: 1440, height: 960 });
+  page.once("dialog", (d) => d.accept());
+  await page.locator(".notice-button--danger").click();
+  await page.getByText("게시글이 저장되었습니다.").waitFor();
+  assert.ok(!(await publicPosts()).some((p) => p.id === published.id));
+  await page.locator('.admin-bar a[href="/admin"]').click();
+  await page.locator(".list button").filter({ hasText: "익명 예시" }).waitFor();
+  console.log(
+    "Shared login, legacy addresses, local notice drafts, image upload, publication and deletion passed",
+  );
+  await btn("로그아웃").click();
+  await field("user").waitFor();
+  await page.goto(base + "company/notices/admin");
+  await page.waitForURL("**/admin/notices");
+  await page.getByText("서울산업 관리자 로그인").waitFor();
+  await field("user").fill("fixture-manager");
+  await field("password").fill(adminPassword);
+  await field("otp").fill(otp.generate());
+  await btn("로그인").click();
+  await page.locator(".notice-admin__workspace").waitFor();
+  await btn("로그아웃").waitFor();
+  console.log("Enrollment, authenticator login, private attachment, note and reply passed");
+  await btn("로그아웃").click();
+  await field("user").waitFor();
+  await page.goto(base + "support/report");
+  await btn("처리 결과 확인").click();
+  await field("id").fill(receipt);
+  await field("password").fill(password);
+  await btn("결과 확인 →").click();
+  await page.getByText("처리 결과 예시").waitFor();
+  assert.doesNotMatch(
+    await page.locator("body").innerText(),
+    /테스트 전용 비공개 본문|내부 메모 예시|tester@example.invalid/,
+  );
+  for (const [language, width] of [
+    ["ko", 1440],
+    ["en", 768],
+    ["ja", 390],
+    ["ko", 320],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(base + language + "/support/report");
+    await page.locator(".modes").waitFor();
+    assert.ok(
+      await page.locator("#si-report").evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      language + " " + width,
+    );
+  }
+  assert.deepEqual(errors, []);
+  console.log("Result privacy, three languages and desktop/mobile layouts passed");
+} finally {
+  await browser.close();
+  await server.close();
+}

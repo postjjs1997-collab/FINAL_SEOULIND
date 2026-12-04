@@ -1,0 +1,169 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, existsSync, readFileSync } from "node:fs";
+
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import { createClient } from "@libsql/client";
+import { localConfig } from "../server/reportConfig";
+import { createReports } from "../server/reports";
+import { reportHttp } from "../server/reportHttp";
+import { otp } from "../server/reportSecurity";
+import type { Detail } from "../src/data/reportTypes";
+
+test("private report lifecycle, persistence, access separation and expiry", async (t) => {
+  const dir = mkdtempSync(join(process.env.SI_TEST_ROOT!, "si-reports-test-")),
+    config = localConfig(dir);
+  let service = createReports(config);
+  const db = createClient({ url: config.url });
+  t.after(() => {
+    service.close();
+    db.close();
+  });
+  const ctx = {
+    client: "local-test",
+    token: "",
+    cookie(token: string) {
+      this.token = token;
+    },
+  };
+  const send = (action: string, data: object = {}) => service.handle({ action, ...data }, ctx);
+  await service.init();
+  assert.equal(existsSync(join(dir, "first-setup.txt")), true);
+  const user = "test-manager",
+    code = config.setupCode(),
+    password = randomBytes(24).toString("hex");
+  const reportPassword = randomBytes(20).toString("hex");
+  const data = Buffer.concat([Buffer.from("%PDF-1.7"), randomBytes(480000)]).toString("base64");
+  const base = {
+    title: "private report title",
+    message: "private original message",
+    kind: "trade",
+    password: reportPassword,
+    mode: "anon",
+    ack: true,
+    name: "omit this name",
+    contact: "omit contact",
+    files: [{ name: "test.pdf", data }],
+  };
+  for (const invalid of [
+    { ack: false },
+    { kind: "unknown" },
+    { mode: "named" },
+    { password: "short" },
+    { files: [{ name: "bad.pdf", data: "YWJj" }] },
+  ])
+    await assert.rejects(send("submit", { ...base, ...invalid }));
+  const { id } = (await send("submit", base)) as { id: string };
+  const named = (await send("submit", {
+    ...base,
+    files: [],
+    mode: "named",
+    consent: true,
+    name: "Example",
+    contact: "example@example.invalid",
+  })) as { id: string };
+  assert.deepEqual(await send("result", { id, password: reportPassword }), { status: "received", reply: "" });
+  await assert.rejects(send("result", { id, password: "wrong" }), /lookup/);
+  for (const action of ["detail", "list", "file", "update"]) await assert.rejects(send(action, { id }), /session/);
+  await assert.rejects(send("enroll", { user, code: "invalid" }), /setup/);
+  const enrollment = (await send("enroll", { user, code })) as { secret: string; challenge: string };
+  const auth = otp(user, enrollment.secret);
+  const now = Date.now();
+  await send("setup", {
+    code,
+    password,
+    challenge: enrollment.challenge,
+    otp: auth.generate({ timestamp: now - 30000 }),
+  });
+  assert.equal(existsSync(join(dir, "first-setup.txt")), false);
+  await assert.rejects(send("enroll", { user, code }), /configured/);
+  await send("logout");
+  await assert.rejects(send("list"), /session/);
+  await assert.rejects(send("login", { user, password, otp: "invalid" }), /auth/);
+  const current = auth.generate();
+  await send("login", { user, password, otp: current });
+  await assert.rejects(send("login", { user, password, otp: current }), /auth/);
+  assert.equal(((await send("list")) as { items: unknown[] }).items.length, 2);
+  const detail = (await send("detail", { id })) as Detail;
+  assert.equal(detail.name, "");
+  assert.equal(detail.contact, "");
+  assert.equal(detail.message, base.message);
+  assert.equal(((await send("detail", named)) as Detail).name, "Example");
+  assert.deepEqual(await send("file", { id, index: 0 }), base.files[0]);
+  await send("update", {
+    id,
+    version: 1,
+    status: "review",
+    note: "private internal note",
+    reply: "not published",
+    publish: false,
+  });
+  assert.deepEqual(await send("result", { id, password: reportPassword }), { status: "review", reply: "" });
+  await assert.rejects(send("update", { id, version: 1, status: "closed", note: "", publish: false }), /conflict/);
+  await send("update", {
+    id,
+    version: 2,
+    status: "closed",
+    note: "private internal note",
+    publish: true,
+    reply: "Reviewed",
+  });
+  service.close();
+  service = createReports(config);
+  assert.deepEqual(await send("result", { id, password: reportPassword }), {
+    status: "closed",
+    reply: "Reviewed",
+  });
+  const saved = (await send("detail", { id })) as Detail;
+  assert.equal(saved.note, "private internal note");
+  assert.ok(saved.history.some((h) => h.event === "download"));
+  const raw = readFileSync(join(dir, "reports.sqlite"));
+  for (const s of [
+    password,
+    reportPassword,
+    base.message,
+    base.title,
+    "private internal note",
+    "example@example.invalid",
+    enrollment.secret,
+  ])
+    assert.ok(!raw.includes(s));
+  await send("logout");
+  await assert.rejects(send("file", { id, index: 0 }), /session/);
+  await db.execute({ sql: "UPDATE reports SET created=0 WHERE id=?", args: [id] });
+  await service.purge();
+  await assert.rejects(send("result", { id, password: reportPassword }), /lookup/);
+  for (const table of ["evidence", "audit", "reports"])
+    assert.equal(
+      (await db.execute({ sql: "SELECT COUNT(*) AS n FROM " + table + " WHERE id=?", args: [id] })).rows[0].n,
+      0,
+    );
+});
+test("HTTP accepts only local same-origin requests and does not cache replies", async (t) => {
+  const dir = mkdtempSync(join(process.env.SI_TEST_ROOT!, "si-http-test-")),
+    service = reportHttp(localConfig(dir));
+  const server = createServer(service.handle);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.close();
+    service.close();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const origin = "http://127.0.0.1:" + address.port;
+  const send = (from: string, action: string) =>
+    fetch(origin, {
+      method: "POST",
+      headers: { Origin: from, "X-SI-Report": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+  assert.equal((await fetch(origin)).status, 405);
+  assert.equal((await send("https://example.invalid", "session")).status, 403);
+  assert.equal((await send(origin, "list")).status, 401);
+  const result = await send(origin, "session");
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get("cache-control") ?? "", /no-store/);
+  assert.deepEqual(await result.json(), { user: null, setup: true, local: true, days: 30 });
+});

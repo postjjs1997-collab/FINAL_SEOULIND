@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { isAdminRequest, requireAdmin } from "../server/auth.js";
+import { hostedAdmin } from "../server/reportHttp.js";
 import { readStoredNotices, writeStoredNotices } from "../server/notices.js";
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
@@ -7,15 +7,16 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
   try {
     if (request.method === "GET") {
+      const includeUnpublished = request.query.includeUnpublished === "1";
+      if (includeUnpublished && !(await hostedAdmin().isAdmin(request))) return response.status(401).json({error:"Unauthorized"});
       const posts = await readStoredNotices();
-      const includeUnpublished = request.query.includeUnpublished === "1" && isAdminRequest(request);
       return response.status(200).json({
         posts: includeUnpublished ? posts : posts?.filter((post) => post.published),
       });
     }
 
     if (request.method === "PUT") {
-      if (!requireAdmin(request, response)) return;
+      if (!(await hostedAdmin().isAdmin(request))) return response.status(401).json({error:"Unauthorized"});
       const body = request.body && typeof request.body === "object" ? request.body : {};
       const posts = await writeStoredNotices(body.posts);
       return response.status(200).json({ posts });

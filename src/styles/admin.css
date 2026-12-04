@@ -1,0 +1,110 @@
+.site-admin {
+  min-height: 72vh;
+  color: #181818;
+}
+.admin-local {
+  margin: 0;
+  background: #fff0dc;
+  color: #64370e;
+  padding: 10px 5%;
+  font-size: 14px;
+  text-align: center;
+}
+.admin-wait {
+  padding: 60px 6%;
+  margin: 0;
+}
+.admin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #1d1e20;
+  color: white;
+  padding: 0 max(6%, calc((100% - 1120px) / 2));
+  font-size: 16px;
+}
+.admin-bar nav,
+.admin-account {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.admin-bar nav a {
+  padding: 19px 4px 15px;
+  color: #c8c8c8;
+  border-bottom: 4px solid transparent;
+  font-weight: 700;
+}
+.admin-bar nav a[aria-current="page"] {
+  color: white;
+  border-color: #f47a20;
+}
+.admin-account {
+  font-size: 14px;
+  gap: 16px;
+  min-width: 0;
+}
+.admin-account strong {
+  overflow-wrap: anywhere;
+}
+.admin-account button {
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  border: 1px solid #777;
+  border-radius: 5px;
+  padding: 9px 14px;
+  white-space: nowrap;
+}
+.admin-bar :is(a, button):hover {
+  color: #ffa56b;
+}
+.admin-bar :focus-visible {
+  outline: 2px solid #ff953d;
+  outline-offset: 2px;
+}
+.site-admin .admin-notices {
+  background: #f5f5f4;
+  min-height: 60vh;
+}
+.admin-notices .notice-admin {
+  width: min(88%, 1120px);
+  padding-top: 42px;
+}
+.admin-notices button {
+  cursor: pointer;
+}
+.admin-notices .notice-admin__header h1 {
+  font-size: 34px;
+}
+.admin-notices .notice-admin__header {
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (max-width: 650px) {
+  .admin-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 5%;
+  }
+  .admin-account {
+    justify-content: space-between;
+    padding-top: 12px;
+  }
+  .admin-bar nav {
+    gap: 0;
+  }
+  .admin-bar nav a {
+    flex: 1;
+    text-align: center;
+  }
+  .admin-notices .notice-admin {
+    width: 90%;
+    padding-top: 24px;
+  }
+  .admin-notices .notice-admin__workspace > * {
+    min-width: 0;
+  }
+}

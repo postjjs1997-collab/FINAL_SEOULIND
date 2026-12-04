@@ -179,7 +179,13 @@ html.is-renewal-menu-open {
 
 .renewal-footer__legal nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 22px;
+}
+
+.renewal-footer__bottom .renewal-footer__legal a.renewal-footer__admin {
+  color: #f6a567;
+  white-space: nowrap;
 }
 
 .renewal-footer__bottom .renewal-footer__legal a {

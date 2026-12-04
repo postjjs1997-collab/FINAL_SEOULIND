@@ -27,6 +27,7 @@ function cleanText(value: unknown, maxLength: number) {
 function cleanImage(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return undefined;
   const trimmed = value.trim().slice(0, 2048);
+  if (/^\/api\/notice-images\/[a-f0-9-]+\.(png|jpg|gif|webp)$/.test(trimmed)) return trimmed;
   if (
     trimmed.startsWith("/assets/") &&
     !trimmed.startsWith("//") &&

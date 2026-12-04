@@ -17,6 +17,8 @@ import {
 const RenewalPage = lazy(() => import("./components/RenewalPage"));
 const RenewalSubPage = lazy(() => import("./components/RenewalSubPage"));
 const RenewalNoticePage = lazy(() => import("./components/RenewalNoticePage"));
+const ReportPage = lazy(() => import("./components/ReportPage"));
+const AdminPage = lazy(() => import("./components/AdminPage"));
 
 type SiteCopy = { title: string; description: string; noticesTitle: string; noticesDescription: string; notFoundTitle: string; privacyTitle: string; privacyDescription: string };
 
@@ -99,13 +101,19 @@ export default function App() {
   const copy = siteCopy[language];
 
   const isHome = route === "" || route === "renewal";
+  const isReport = route === "support/report";
+  const legacyAdmin = resolvedRoute === "support/report/admin" ? "admin"
+    : resolvedRoute === "company/notices/admin" || route === "news/admin" || route.startsWith("news/admin/") ? "admin/notices" : null;
+  const isAdmin = route === "admin" || route === "admin/notices" || Boolean(legacyAdmin);
+  useEffect(() => {
+    if (legacyAdmin) navigate(legacyAdmin, { replace: true, language });
+  }, [legacyAdmin, language]);
   const isNotices = resolvedRoute === "company/notices" || resolvedRoute.startsWith("company/notices/");
-  const isNewsAdmin = route === "news/admin" || route.startsWith("news/admin/");
   const isRenewalSub = route.startsWith("renewal/");
   const isMenuRoute = menuRoutes.includes(route);
-  const isLegacyNews = !isNotices && !isNewsAdmin && route.startsWith("news");
+  const isLegacyNews = !isNotices && !isAdmin && route.startsWith("news");
   const isLegacyTechnology = route.startsWith("technology");
-  const isNotFound = !isHome && !isNotices && !isNewsAdmin && !isRenewalSub && !isMenuRoute && !isLegacyNews && !isLegacyTechnology;
+  const isNotFound = !isReport && !isHome && !isNotices && !isAdmin && !isRenewalSub && !isMenuRoute && !isLegacyNews && !isLegacyTechnology;
 
   useEffect(() => {
     if (isLegacyNews) {
@@ -118,13 +126,19 @@ export default function App() {
   useEffect(() => {
     if (isLegacyNews || isLegacyTechnology) return;
 
-    if (isHome) {
+    if (isAdmin) {
+      const title = {ko:"통합 관리자",en:"Administration",ja:"管理画面"}[language];
+      applyHead({title:pageTitle(title,language),description:title,route:"admin",language});
+    } else if (isReport) {
+      const title = {ko:"사이버신문고",en:"Ethics reporting",ja:"倫理通報窓口"}[language];
+      applyHead({title:pageTitle(title,language),description:title,route:"support/report",language});
+    } else if (isHome) {
       applyHead({ title: copy.title, description: copy.description, route: "", language });
-    } else if (isNotices || isNewsAdmin) {
+    } else if (isNotices) {
       applyHead({
         title: pageTitle(copy.noticesTitle, language),
         description: copy.noticesDescription,
-        route: isNewsAdmin ? "company/notices/admin" : resolvedRoute,
+        route: resolvedRoute,
         language,
       });
     } else if (resolvedRoute === "legal/privacy") {
@@ -141,14 +155,15 @@ export default function App() {
       applyHead({ title: pageTitle(copy.notFoundTitle, language), description: copy.description, route, language });
     }
 
-    setRobots(isNotFound || isNewsAdmin ? "noindex" : null);
+    setRobots(isNotFound || isAdmin ? "noindex" : null);
   }, [
     copy,
     isHome,
+    isReport,
     isLegacyNews,
     isLegacyTechnology,
     isMenuRoute,
-    isNewsAdmin,
+    isAdmin,
     isNotFound,
     isNotices,
     isRenewalSub,
@@ -159,12 +174,14 @@ export default function App() {
 
   let page;
 
-  if (isHome) {
+  if (isAdmin) {
+    page = <AdminPage language={language} notices={(legacyAdmin ?? route) === "admin/notices"} />;
+  } else if (isReport) {
+    page = <ReportPage language={language} />;
+  } else if (isHome) {
     page = <RenewalPage />;
   } else if (isNotices) {
     page = <RenewalNoticePage route={resolvedRoute} />;
-  } else if (isNewsAdmin) {
-    page = <RenewalNoticePage route="company/notices/admin" />;
   } else if (isRenewalSub || isMenuRoute) {
     page = <RenewalSubPage route={resolvedRoute} />;
   } else if (isLegacyNews || isLegacyTechnology) {
@@ -178,7 +195,7 @@ export default function App() {
       <Suspense key={language} fallback={fallback}>
         {page}
       </Suspense>
-      {import.meta.env.DEV ? <DesignTweaks /> : null}
+      {import.meta.env.DEV && !isReport && !isAdmin ? <DesignTweaks /> : null}
     </>
   );
 }

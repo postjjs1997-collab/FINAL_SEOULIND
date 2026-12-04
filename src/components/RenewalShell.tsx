@@ -409,6 +409,12 @@ export function RenewalSiteFooter({ language }: { language: RenewalLanguage }) {
           <nav aria-label={copy.legalNav}>
             <a href={buildHref(PRIVACY_ROUTE, language)}>{copy.privacy}</a>
             <a href={buildHref(CONTACT_ROUTE, language)}>{copy.contact}</a>
+            <a href={buildHref("support/report", language)}>
+              {{ ko: "사이버신문고", en: "Ethics reporting", ja: "倫理通報窓口" }[language]}
+            </a>
+            <a className="renewal-footer__admin" href={buildHref("admin", language)}>
+              {{ko:"관리자 로그인",en:"Admin sign-in",ja:"管理者ログイン"}[language]}
+            </a>
           </nav>
           <small>© {year} SEOUL INDUSTRY CO., LTD.</small>
         </div>

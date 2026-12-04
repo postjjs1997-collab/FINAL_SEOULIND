@@ -253,27 +253,14 @@ export async function resetNoticePosts() {
   return saveNoticePosts(curatedNoticePosts);
 }
 
-export async function checkNoticeAdminSession() {
-  const response = await fetch("/api/admin/session", { cache: "no-store" });
-  if (!response.ok) return false;
-  const data = (await response.json()) as { authenticated?: boolean };
-  return data.authenticated === true;
-}
-
-export async function loginNoticeAdmin(id: string, password: string) {
-  const response = await fetch("/api/admin/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, password }),
-  });
-  return response.ok;
-}
-
-export async function logoutNoticeAdmin() {
-  await fetch("/api/admin/logout", { method: "POST" });
-}
-
-export async function uploadNoticeImage(file: File, onProgress?: (percentage: number) => void) {
+export async function uploadNoticeImage(file: File, local: boolean, onProgress?: (percentage: number) => void) {
+  if (local) {
+    const response = await fetch("/api/admin/upload", { method: "POST", body: file });
+    const data = await response.json();
+    if (!response.ok || !data.url) throw new Error(data.error || "이미지 업로드에 실패했습니다.");
+    onProgress?.(100);
+    return data.url as string;
+  }
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
   const result = await upload(`notices/images/${Date.now()}-${safeName}`, file, {
     access: "public",

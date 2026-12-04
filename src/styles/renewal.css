@@ -20,7 +20,7 @@ body.renewal-active {
   letter-spacing: 0;
 }
 
-.renewal-page button {
+.renewal-page button:not(:where(.admin-notices *)) {
   color: inherit;
   cursor: pointer;
 }

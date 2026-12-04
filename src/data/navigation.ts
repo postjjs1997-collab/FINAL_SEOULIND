@@ -21,6 +21,7 @@ export const siteMenuGroupsByLanguage: Record<NavigationLanguage, SiteMenuGroup[
         { label: "찾아오시는 길", href: "/company/location" },
         { label: "공지사항", href: "/company/notices" },
         { label: "문의하기", href: "/support/contact" },
+        { label: "사이버신문고", href: "/support/report" },
       ],
     },
     {
@@ -88,6 +89,7 @@ export const siteMenuGroupsByLanguage: Record<NavigationLanguage, SiteMenuGroup[
         { label: "Location", href: "/company/location" },
         { label: "Notices", href: "/company/notices" },
         { label: "Contact", href: "/support/contact" },
+        { label: "Ethics reporting", href: "/support/report" },
       ],
     },
     {
@@ -155,6 +157,7 @@ export const siteMenuGroupsByLanguage: Record<NavigationLanguage, SiteMenuGroup[
         { label: "アクセス", href: "/company/location" },
         { label: "お知らせ", href: "/company/notices" },
         { label: "お問い合わせ", href: "/support/contact" },
+        { label: "倫理通報窓口", href: "/support/report" },
       ],
     },
     {

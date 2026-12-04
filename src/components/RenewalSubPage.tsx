@@ -3209,6 +3209,19 @@ function ContactBody({ language }: { language: RenewalLanguage }) {
         </div>
       </aside>
       <form onSubmit={submit} data-sub-reveal>
+        <div className="renewal-sub-contact__report">
+          <p>
+            {{
+              ko: "이 양식은 영업 담당자에게 전달됩니다. 비공개 제보는 사이버신문고를 이용해 주세요.",
+              en: "This form goes to Sales. For confidential concerns, use ethics reporting.",
+              ja: "このフォームは営業担当宛てです。非公開の通報には倫理通報窓口をご利用ください。",
+            }[language]}
+          </p>
+          <a href={toRenewalHref("support/report", language)}>
+            {{ ko: "사이버신문고", en: "Ethics reporting", ja: "倫理通報窓口" }[language]}
+            <Icon name="arrow" />
+          </a>
+        </div>
         <label>
           <span>{copy.fields.company}</span>
           <input name="company" autoComplete="organization" required />
