@@ -10,6 +10,7 @@ import { localConfig } from "../server/reportConfig";
 import { createReports } from "../server/reports";
 import { reportHttp } from "../server/reportHttp";
 import { otp } from "../server/reportSecurity";
+import { migrateManager } from "../scripts/migrate-manager";
 import type { Detail } from "../src/data/reportTypes";
 
 test("private report lifecycle, persistence, access separation and expiry", async (t) => {
@@ -66,7 +67,8 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
   })) as { id: string };
   assert.deepEqual(await send("result", { id, password: reportPassword }), { status: "received", reply: "" });
   await assert.rejects(send("result", { id, password: "wrong" }), /lookup/);
-  for (const action of ["detail", "list", "file", "update"]) await assert.rejects(send(action, { id }), /session/);
+  for (const action of ["detail", "list", "file", "update"])
+    await assert.rejects(send(action, { id }), /session/);
   await assert.rejects(send("enroll", { user, code: "invalid" }), /setup/);
   const enrollment = (await send("enroll", { user, code })) as { secret: string; challenge: string };
   const auth = otp(user, enrollment.secret);
@@ -78,6 +80,32 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
     otp: auth.generate({ timestamp: now - 30000 }),
   });
   assert.equal(existsSync(join(dir, "first-setup.txt")), false);
+  const destination = { ...localConfig(join(dir, "destination")), days: 365 };
+  assert.equal(await migrateManager(config, destination), "created");
+  assert.equal(await migrateManager(config, destination), "unchanged");
+  const migrated = createReports(destination);
+  try {
+    const other = { ...ctx };
+    assert.deepEqual(await migrated.handle({ action: "session" }, other), {
+      user: null,
+      setup: false,
+      local: true,
+      days: 365,
+    });
+    await migrated.handle({ action: "login", user, password, otp: auth.generate() }, other);
+    const list = (await migrated.handle({ action: "list" }, other)) as { items: unknown[] };
+    assert.equal(list.items.length, 0);
+    const targetDb = createClient({ url: destination.url });
+    try {
+      await targetDb.execute("UPDATE manager SET user='different' WHERE id=1");
+      await assert.rejects(migrateManager(config, destination), /already registered/);
+      assert.equal((await targetDb.execute("SELECT user FROM manager")).rows[0].user, "different");
+    } finally {
+      targetDb.close();
+    }
+  } finally {
+    migrated.close();
+  }
   await assert.rejects(send("enroll", { user, code }), /configured/);
   await send("logout");
   await assert.rejects(send("list"), /session/);
@@ -101,7 +129,10 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
     publish: false,
   });
   assert.deepEqual(await send("result", { id, password: reportPassword }), { status: "review", reply: "" });
-  await assert.rejects(send("update", { id, version: 1, status: "closed", note: "", publish: false }), /conflict/);
+  await assert.rejects(
+    send("update", { id, version: 1, status: "closed", note: "", publish: false }),
+    /conflict/,
+  );
   await send("update", {
     id,
     version: 2,

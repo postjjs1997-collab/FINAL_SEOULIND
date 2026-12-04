@@ -48,17 +48,18 @@ export function localConfig(directory = join(homedir(), ".seoulind-private")) {
 // Hosted functions must use durable storage and explicit configuration. Never fall back to local files.
 export function hostedConfig(): ReportConfig {
   const e = process.env;
-  const url = e.REPORT_DB_URL,
-    authToken = e.REPORT_DB_TOKEN,
-    origin = e.REPORT_ORIGIN;
-  const key = Buffer.from(e.REPORT_KEY_HEX ?? "", "hex"),
+  const url = (e.REPORT_DB_URL || e.TURSO_DATABASE_URL)?.trim(),
+    authToken = (e.REPORT_DB_TOKEN || e.TURSO_AUTH_TOKEN || e.TURSO_DATABASE_AUTH_TOKEN)?.trim(),
+    origin = e.REPORT_ORIGIN?.trim();
+  const hex = e.REPORT_KEY_HEX?.trim() ?? "";
+  const key = Buffer.from(hex, "hex"),
     days = Number(e.REPORT_RETENTION_DAYS);
   if (
     !url?.startsWith("libsql://") ||
     !authToken ||
     !origin?.startsWith("https://") ||
     new URL(origin).origin !== origin ||
-    key.length !== 32 ||
+    !/^[0-9a-f]{64}$/i.test(hex) ||
     !Number.isSafeInteger(days) ||
     days < 1 ||
     days > 3650
