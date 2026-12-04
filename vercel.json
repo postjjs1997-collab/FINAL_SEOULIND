@@ -1,4 +1,5 @@
 {
+  "regions": ["hnd1"],
   "crons": [{ "path": "/api/report-cleanup", "schedule": "15 18 * * *" }],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

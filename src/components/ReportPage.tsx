@@ -24,44 +24,55 @@ import "../styles/renewal.css";
 import "../styles/reports.css";
 
 type Tab = "guide" | "write" | "result";
-type Props = { language: SiteLanguage; t: Translate; days: number };
-function Policy({ t, days }: Pick<Props, "t" | "days">) {
+type Props = { language: SiteLanguage; t: Translate; days: number; local: boolean };
+function Policy({ t, days, local }: Pick<Props, "t" | "days" | "local">) {
   return (
-    <details className="policy">
-      <summary>
-        {t("제보자 보호 및 정보 처리 안내", "Privacy and report handling", "通報者保護と情報の取扱い")}
-      </summary>
-      <p>
-        {t(
-          "서울산업은 사실 확인, 조치 및 회신을 위해 제보 내용과 첨부자료를 처리합니다. 실명 제보 시 이름과 선택한 연락처를 함께 수집합니다. 동의를 거부할 수 있으며, 이 경우 익명으로 제보할 수 있습니다.",
-          "Seoul Industry uses the report and evidence for review, action and follow-up. Named reports include your name and optional contact details. You may decline and report anonymously.",
-          "調査・対応・回答のため、通報内容と添付資料を取り扱います。実名の場合は氏名と任意の連絡先を取得します。同意しない場合は匿名で通報できます。",
-        )}
-      </p>
-      <p>
-        {t(
-          "지정된 관리자만 원문을 열람하며 열람 이력을 기록합니다. 접수일부터 " +
-            days +
-            "일 동안 보관하고 기한이 지나면 조회를 중단하고 정기 정리 시 삭제합니다. 본인이나 타인의 불필요한 개인정보는 입력하지 마세요.",
-          "Only designated administrators can read originals. Access is logged. Records expire " +
-            days +
-            " days after submission and are deleted during cleanup. Avoid unnecessary personal details.",
-          "原文は指定管理者のみ閲覧でき、閲覧履歴を記録します。受付から" +
-            days +
-            "日後に照会を停止し、定期処理で削除します。不要な個人情報は記載しないでください。",
-        )}
-      </p>
-      <p>
-        {t(
-          "익명 제보에는 이름과 연락처를 저장하지 않습니다. 요청량 제한에는 일시적인 가명 식별자를 사용하며, 접속 환경의 기록과 첨부자료로 신원이 드러날 수 있습니다.",
-          "Anonymous reports omit name and contact fields. Temporary pseudonymous identifiers limit requests. Network logs or attachments may reveal identity.",
-          "匿名の場合、氏名と連絡先は保存しません。送信制限に一時的な仮名識別子を使います。通信記録や添付資料から特定される可能性があります。",
-        )}
-      </p>
-    </details>
+    <>
+      {!local && (
+        <p className="sub">
+          {t(
+            `제출 시 제보 내용과 첨부자료, 입력한 이름과 연락처는 제보 처리를 위해 일본 도쿄의 Turso 데이터베이스에 암호화해 저장하며, 접수일부터 ${days}일간 보관합니다.`,
+            `When you submit, we encrypt your report, attachments and any name or contact details you provide. We store them in Turso in Tokyo, Japan for ${days} days to handle your report.`,
+            `送信時に、通報内容、添付資料、入力した氏名や連絡先を暗号化し、通報対応のため日本・東京のTursoデータベースに受付日から${days}日間保存します。`,
+          )}
+        </p>
+      )}
+      <details className="policy">
+        <summary>
+          {t("제보자 보호 및 정보 처리 안내", "Privacy and report handling", "通報者保護と情報の取扱い")}
+        </summary>
+        <p>
+          {t(
+            "서울산업은 사실 확인, 조치 및 회신을 위해 제보 내용과 첨부자료를 처리합니다. 실명 제보 시 이름과 선택한 연락처를 함께 수집합니다. 동의를 거부할 수 있으며, 이 경우 익명으로 제보할 수 있습니다.",
+            "Seoul Industry uses the report and evidence for review, action and follow-up. Named reports include your name and optional contact details. You may decline and report anonymously.",
+            "調査・対応・回答のため、通報内容と添付資料を取り扱います。実名の場合は氏名と任意の連絡先を取得します。同意しない場合は匿名で通報できます。",
+          )}
+        </p>
+        <p>
+          {t(
+            "지정된 관리자만 원문을 열람하며 열람 이력을 기록합니다. 접수일부터 " +
+              days +
+              "일 동안 보관하고 기한이 지나면 조회를 중단하고 정기 정리 시 삭제합니다. 본인이나 타인의 불필요한 개인정보는 입력하지 마세요.",
+            "Only designated administrators can read originals. Access is logged. Records expire " +
+              days +
+              " days after submission and are deleted during cleanup. Avoid unnecessary personal details.",
+            "原文は指定管理者のみ閲覧でき、閲覧履歴を記録します。受付から" +
+              days +
+              "日後に照会を停止し、定期処理で削除します。不要な個人情報は記載しないでください。",
+          )}
+        </p>
+        <p>
+          {t(
+            "익명 제보에는 이름과 연락처를 저장하지 않습니다. 요청량 제한에는 일시적인 가명 식별자를 사용하며, 접속 환경의 기록과 첨부자료로 신원이 드러날 수 있습니다.",
+            "Anonymous reports omit name and contact fields. Temporary pseudonymous identifiers limit requests. Network logs or attachments may reveal identity.",
+            "匿名の場合、氏名と連絡先は保存しません。送信制限に一時的な仮名識別子を使います。通信記録や添付資料から特定される可能性があります。",
+          )}
+        </p>
+      </details>
+    </>
   );
 }
-function Write({ language, t, days, onResult }: { onResult: (id: string) => void } & Props) {
+function Write({ language, t, days, local, onResult }: { onResult: (id: string) => void } & Props) {
   const [named, setNamed] = useState(false),
     [files, setFiles] = useState<File[]>([]),
     [receipt, setReceipt] = useState(""),
@@ -160,7 +171,9 @@ function Write({ language, t, days, onResult }: { onResult: (id: string) => void
               <span className="dot" />
               <span>
                 <strong>
-                  {n ? t("실명 제보", "Named report", "実名通報") : t("익명 제보", "Anonymous report", "匿名通報")}
+                  {n
+                    ? t("실명 제보", "Named report", "実名通報")
+                    : t("익명 제보", "Anonymous report", "匿名通報")}
                 </strong>
                 <small>
                   {n
@@ -195,7 +208,7 @@ function Write({ language, t, days, onResult }: { onResult: (id: string) => void
                 />
               </label>
             </div>
-            <Policy t={t} days={days} />
+            <Policy t={t} days={days} local={local} />
             <label className="check">
               <input type="checkbox" name="consent" required />
               {t(
@@ -312,7 +325,7 @@ function Write({ language, t, days, onResult }: { onResult: (id: string) => void
             </label>
           ))}
         </div>
-        {!named && <Policy t={t} days={days} />}
+        {!named && <Policy t={t} days={days} local={local} />}
         <label className="check">
           <input type="checkbox" name="ack" required />
           {t(
@@ -527,6 +540,7 @@ export default function ReportPage({ language }: { language: SiteLanguage }) {
                       language={language}
                       t={t}
                       days={session.days}
+                      local={session.local}
                       onResult={(v) => {
                         setId(v);
                         setTab("result");
@@ -556,7 +570,7 @@ export default function ReportPage({ language }: { language: SiteLanguage }) {
                           )}
                         </p>
                       </div>
-                      <Policy t={t} days={session.days} />
+                      <Policy t={t} days={session.days} local={session.local} />
                       <div className="actions">
                         <button
                           className="cta"
