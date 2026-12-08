@@ -60,10 +60,12 @@ export function errorText(e: unknown, t: Translate) {
       "PDF・JPG・PNGを3件、合計3MBまで添付できます。ファイル名も確認してください。",
     ),
     mismatch: t("비밀번호가 서로 다릅니다.", "Passwords do not match.", "パスワードが一致しません。"),
-    invalid: t(
-      "입력 항목과 동의 여부를 확인해 주세요. 비밀번호는 앞뒤 공백을 제외하고 12자 이상이어야 합니다.",
-      "Check the fields and consent. Use at least 12 characters after trimming the password.",
-      "入力項目と同意をご確認ください。パスワードは前後の空白を除き12文字以上です。",
+    invalid: t("입력 항목을 확인해 주세요.", "Check the fields.", "入力内容をご確認ください。"),
+    emptyPassword: t("비밀번호를 입력해 주세요.", "Enter a password.", "パスワードを入力してください。"),
+    reportPassword: t(
+      "제보 조회 비밀번호는 앞뒤 공백을 제외하고 12자 이상이어야 합니다.",
+      "Use at least 12 characters for the report password, excluding leading and trailing spaces.",
+      "通報照会用のパスワードは前後の空白を除き12文字以上で設定してください。",
     ),
     conflict: t(
       "다른 화면에서 수정되었습니다. 입력 내용을 따로 보관하고 제보를 다시 열어 주세요.",

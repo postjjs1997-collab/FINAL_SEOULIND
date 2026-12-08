@@ -26,7 +26,7 @@ try {
   const field = (name) => page.locator('[name="' + name + '"]:visible');
   const btn = (name) => page.getByRole("button", { name, exact: true });
   const password = randomBytes(18).toString("hex"),
-    adminPassword = randomBytes(18).toString("hex");
+    adminPassword = randomBytes(4).toString("hex");
   await page.goto(base);
   await page.locator(".renewal-header__contact").click();
   await page.waitForURL("**/support/contact");
@@ -155,7 +155,8 @@ try {
   await page.getByText("관리자 비밀번호 재설정", { exact: true }).waitFor();
   assert.equal(new URL(page.url()).hash, "");
   assert.equal(await field("user").inputValue(), "admin");
-  const replacement = randomBytes(20).toString("hex");
+  assert.equal(await field("password").getAttribute("minlength"), null);
+  const replacement = randomBytes(3).toString("hex");
   await field("password").fill(replacement);
   await field("confirm").fill(replacement);
   await btn("저장하고 로그인").click();

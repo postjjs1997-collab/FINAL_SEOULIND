@@ -27,7 +27,11 @@ export function field(value: unknown, max: number, optional = false) {
   return s;
 }
 export function password(value: unknown) {
-  check(typeof value === "string" && value.trim().length >= minPassword && value.length <= 128);
+  check(
+    typeof value === "string" && value.trim().length >= minPassword && value.length <= 128,
+    400,
+    "reportPassword",
+  );
   return value;
 }
 export function equal(a: string, b: string) {
@@ -62,7 +66,9 @@ export function open<T>(key: Buffer, context: string, value: unknown): T {
     cipher = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
   cipher.setAAD(Buffer.from(context));
   cipher.setAuthTag(buf.subarray(-16));
-  return JSON.parse(Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8")) as T;
+  return JSON.parse(
+    Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8"),
+  ) as T;
 }
 export function uploads(input: unknown): Upload[] {
   check(Array.isArray(input) && input.length <= maxFiles);

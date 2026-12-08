@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxText,
-  minPassword,
   reportStates,
   type Detail,
   type ReportState,
@@ -123,10 +122,8 @@ export function Login({ session, refresh, t }: Props) {
               type="password"
               name="password"
               required
-              minLength={minPassword}
               maxLength={128}
               autoComplete={changing ? "new-password" : "current-password"}
-              placeholder={changing ? t("12자 이상", "At least 12 characters", "12文字以上") : ""}
             />
           </label>
           {changing && (

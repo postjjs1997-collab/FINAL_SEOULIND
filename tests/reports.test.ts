@@ -164,10 +164,10 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
   await assert.rejects(send("resetPassword", { reset: expired, password }), /reset/);
   await issueReset(config, save);
   await assert.rejects(send("resetPassword", { reset: expired, password }), /reset/);
-  await assert.rejects(send("resetPassword", { reset, password: "admin" }), /invalid/);
+  await assert.rejects(send("resetPassword", { reset, password: "   " }), /emptyPassword/);
   await send("login", { user: "admin", password });
   const oldSession = ctx.token;
-  const next = randomBytes(20).toString("hex");
+  const next = "x";
   await send("resetPassword", { reset, password: next });
   assert.equal(await service.session({ token: oldSession }), null);
   await assert.rejects(send("resetPassword", { reset, password }), /reset/);

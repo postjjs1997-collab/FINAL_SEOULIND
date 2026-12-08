@@ -176,7 +176,7 @@ export function createReports(config: ReportConfig) {
       check(code.length >= 20 && typeof b.code === "string" && equal(code, b.code.trim()), 401, "setup");
       const user = field(b.user, 60);
       check(/^[\p{L}\p{N}_.@-]{3,60}$/u.test(user));
-      const verifier = await hashPassword(password(b.password));
+      const verifier = await hashPassword(adminPassword(b.password));
       const created = await run(
         "INSERT OR IGNORE INTO manager(id,user,pass,otp,last_step) VALUES(1,?,?,'',0)",
         user,
@@ -195,7 +195,7 @@ export function createReports(config: ReportConfig) {
         Date.now(),
       );
       check(valid, 401, "reset");
-      const verifier = await hashPassword(password(b.password));
+      const verifier = await hashPassword(adminPassword(b.password));
       // All writes are conditional so a replay cannot invalidate a newer session.
       const now = Date.now();
       const allowed = "EXISTS(SELECT 1 FROM manager_reset WHERE id=1 AND digest=? AND expires>?)";
@@ -359,6 +359,11 @@ export function createReports(config: ReportConfig) {
     } satisfies Detail & Body;
   }
   return { init, handle, session, purge, close: () => db.close() };
+}
+function adminPassword(value: unknown) {
+  const raw = fieldPassword(value);
+  check(raw.trim().length > 0, 400, "emptyPassword");
+  return raw;
 }
 function fieldPassword(value: unknown) {
   check(typeof value === "string" && value.length <= 128);
