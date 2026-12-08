@@ -42,6 +42,7 @@
 }
 .admin-account {
   font-size: 14px;
+  flex-wrap: wrap;
   gap: 16px;
   min-width: 0;
 }
@@ -62,6 +63,72 @@
 }
 .admin-bar :focus-visible {
   outline: 2px solid #ff953d;
+  outline-offset: 2px;
+}
+.admin-password {
+  width: min(420px, 92vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(20px, 5vw, 32px);
+  border: none;
+  border-radius: 12px;
+  background: white;
+  color: #1d1e20;
+  text-align: left;
+}
+.admin-password::backdrop {
+  background: rgb(10 15 20 / 58%);
+}
+.admin-password h2 {
+  margin: 0;
+  font-size: 23px;
+}
+.admin-password p {
+  margin: 12px 0;
+  line-height: 1.6;
+  color: #555;
+}
+.admin-password label {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+.admin-password input[type="password"] {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #abb0b5;
+  border-radius: 5px;
+  background: white;
+  color: #171819;
+  font-size: 16px;
+}
+.admin-password .password-error {
+  color: #a42012;
+}
+.password-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.admin-password .password-actions button {
+  color: #181818;
+  background: white;
+  min-height: 42px;
+}
+.admin-password .password-actions button:last-child {
+  background: #ff801f;
+  border-color: #ff801f;
+  font-weight: 700;
+}
+.admin-password button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.admin-password input:focus-visible {
+  outline: 2px solid #1667bd;
   outline-offset: 2px;
 }
 .site-admin .admin-notices {

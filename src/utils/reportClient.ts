@@ -60,6 +60,11 @@ export function errorText(e: unknown, t: Translate) {
       "PDF・JPG・PNGを3件、合計3MBまで添付できます。ファイル名も確認してください。",
     ),
     mismatch: t("비밀번호가 서로 다릅니다.", "Passwords do not match.", "パスワードが一致しません。"),
+    currentPassword: t(
+      "현재 비밀번호가 맞지 않습니다.",
+      "The current password is incorrect.",
+      "現在のパスワードが正しくありません。",
+    ),
     invalid: t("입력 항목을 확인해 주세요.", "Check the fields.", "入力内容をご確認ください。"),
     emptyPassword: t("비밀번호를 입력해 주세요.", "Enter a password.", "パスワードを入力してください。"),
     reportPassword: t(

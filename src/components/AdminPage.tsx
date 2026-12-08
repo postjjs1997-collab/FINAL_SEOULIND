@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Session } from "../data/reportTypes";
 import { buildHref, type SiteLanguage } from "../utils/siteRouter";
-import { request, translate, errorText } from "../utils/reportClient";
+import { request, translate, errorText, type Translate } from "../utils/reportClient";
 import { RenewalSiteHeader, RenewalSiteFooter } from "./RenewalShell";
 import { Login, Inbox } from "./ReportAdmin";
 import "../styles/renewal.css";
@@ -9,6 +9,113 @@ import "../styles/reports.css";
 import "../styles/admin.css";
 
 const Notices = lazy(() => import("./RenewalNoticePage"));
+
+function ChangePassword({ user, t, refresh }: { user: string; t: Translate; refresh: () => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const title = t("비밀번호 변경", "Change password", "パスワード変更");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError("");
+    setBusy(true);
+    try {
+      if (data.get("password") !== data.get("confirm")) throw Error("mismatch");
+      await request("changePassword", { current: data.get("current"), password: data.get("password") });
+      form.reset();
+      setSaved(true);
+    } catch (e) {
+      if (e instanceof Error && e.message === "session") await refresh();
+      setError(errorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        {title}
+      </button>
+      <dialog
+        ref={dialog}
+        className="admin-password"
+        aria-labelledby="password-title"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClose={() => {
+          dialog.current?.querySelector("form")?.reset();
+          setError("");
+          setSaved(false);
+        }}
+      >
+        <h2 id="password-title">{title}</h2>
+        {saved ? (
+          <>
+            <p role="status">
+              {t(
+                "비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해 주세요.",
+                "Password changed. Sign in again on other devices.",
+                "パスワードを変更しました。他の端末では再度ログインしてください。",
+              )}
+            </p>
+            <div className="password-actions">
+              <button type="button" autoFocus onClick={() => dialog.current?.close()}>
+                {t("확인", "Done", "閉じる")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={submit}>
+            <p>
+              {t(
+                "변경하면 이 브라우저만 로그인 상태로 유지됩니다.",
+                "Only this browser will stay signed in.",
+                "変更後はこのブラウザのみログイン状態が維持されます。",
+              )}
+            </p>
+            <input type="hidden" name="username" autoComplete="username" value={user} />
+            <label>
+              {t("현재 비밀번호", "Current password", "現在のパスワード")}
+              <input
+                type="password"
+                name="current"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+              />
+            </label>
+            <label>
+              {t("새 비밀번호", "New password", "新しいパスワード")}
+              <input type="password" name="password" autoComplete="new-password" required maxLength={128} />
+            </label>
+            <label>
+              {t("새 비밀번호 확인", "Confirm new password", "新しいパスワードの確認")}
+              <input type="password" name="confirm" autoComplete="new-password" required maxLength={128} />
+            </label>
+            {error && (
+              <p className="password-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="password-actions">
+              <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>
+                {t("취소", "Cancel", "キャンセル")}
+              </button>
+              <button type="submit" disabled={busy}>
+                {t("변경하기", "Save password", "変更する")}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+}
 
 export default function AdminPage({ language, notices }: { language: SiteLanguage; notices: boolean }) {
   const t = useMemo(() => translate(language), [language]);
@@ -110,6 +217,7 @@ export default function AdminPage({ language, notices }: { language: SiteLanguag
               </nav>
               <div className="admin-account">
                 <strong>{props.session.user}</strong>
+                <ChangePassword user={props.session.user} t={t} refresh={refresh} />
                 <button onClick={logout}>{t("로그아웃", "Sign out", "ログアウト")}</button>
               </div>
             </div>

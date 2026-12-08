@@ -220,6 +220,35 @@ export function createReports(config: ReportConfig) {
       check(row && row.otp === "" && valid && b.user === row.user, 401, "auth");
       return signIn(ctx, String(row.user), String(row.pass));
     }
+    if (action === "changePassword") {
+      check(await session(ctx), 401, "session");
+      await limit("change-password", ctx.client, 10);
+      const row = await admin();
+      check(row && (await matches(fieldPassword(b.current), String(row.pass))), 401, "currentPassword");
+      const verifier = await hashPassword(adminPassword(b.password));
+      const token = randomBytes(32).toString("base64url");
+      const now = Date.now();
+      // The freshly salted verifier only matches if this request won the update.
+      const changed = "EXISTS(SELECT 1 FROM manager WHERE id=1 AND pass=?)";
+      const [updated] = await db.batch(
+        [
+          {
+            sql: "UPDATE manager SET pass=? WHERE id=1 AND pass=? AND EXISTS(SELECT 1 FROM sessions WHERE token=? AND expires>?)",
+            args: [verifier, String(row.pass), digest(ctx.token), now],
+          },
+          { sql: "DELETE FROM manager_reset WHERE " + changed, args: [verifier] },
+          { sql: "DELETE FROM sessions WHERE " + changed, args: [verifier] },
+          {
+            sql: "INSERT INTO sessions SELECT ?,? WHERE " + changed,
+            args: [digest(token), now + lifetime * 1000, verifier],
+          },
+        ],
+        "write",
+      );
+      check(updated.rowsAffected === 1, 401, "session");
+      ctx.cookie(token, lifetime);
+      return { ok: true };
+    }
     if (action === "submit") {
       await limit("submit", ctx.client, 20);
       check(b.mode === "named" || b.mode === "anon");
