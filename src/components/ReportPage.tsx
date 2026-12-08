@@ -27,19 +27,44 @@ type Tab = "guide" | "write" | "result";
 type Props = { language: SiteLanguage; t: Translate; days: number; local: boolean };
 function Policy({ t, days, local }: Pick<Props, "t" | "days" | "local">) {
   return (
-    <>
-      {!local && (
-        <p className="sub">
+    <section className="policy">
+      <h3>
+        {t(
+          "제보자 보호 및 비밀보장",
+          "Whistleblower protection and confidentiality",
+          "通報者の保護と秘密保持",
+        )}
+      </h3>
+      <div className="policy-intro">
+        <p>
           {t(
-            `제출 시 제보 내용과 첨부자료, 입력한 이름과 연락처는 제보 처리를 위해 일본 도쿄의 Turso 데이터베이스에 암호화해 저장하며, 접수일부터 ${days}일간 보관합니다.`,
-            `When you submit, we encrypt your report, attachments and any name or contact details you provide. We store them in Turso in Tokyo, Japan for ${days} days to handle your report.`,
-            `送信時に、通報内容、添付資料、入力した氏名や連絡先を暗号化し、通報対応のため日本・東京のTursoデータベースに受付日から${days}日間保存します。`,
+            "서울산업은 제보자의 신원과 제보 내용을 엄격히 보호합니다.",
+            "Seoul Industry keeps your identity and the contents of your report strictly confidential.",
+            "ソウル産業は、通報者の身元と通報内容に関する秘密を厳守します。",
           )}
         </p>
-      )}
-      <details className="policy">
+        <p>
+          {t(
+            "접수된 제보 및 첨부자료는 암호화하여 보관하며, 지정된 관리자만 열람할 수 있습니다.",
+            "We encrypt reports and attachments before storing them. Only designated administrators can view them.",
+            "通報内容と添付資料は暗号化して保管し、指定された管理者のみが閲覧できます。",
+          )}
+        </p>
+        <p>
+          {t(
+            `제보 자료는 접수일로부터 ${days}일간 보관 후 안전하게 삭제됩니다.`,
+            `We retain your report and attachments for ${days} days from the date of submission, then securely delete them.`,
+            `通報内容と添付資料は、受付日から${days}日間保管した後、安全に削除します。`,
+          )}
+        </p>
+      </div>
+      <details>
         <summary>
-          {t("제보자 보호 및 정보 처리 안내", "Privacy and report handling", "通報者保護と情報の取扱い")}
+          {t(
+            "개인정보 수집 및 이용 안내",
+            "How we collect and use personal information",
+            "個人情報の取得と利用について",
+          )}
         </summary>
         <p>
           {t(
@@ -50,15 +75,9 @@ function Policy({ t, days, local }: Pick<Props, "t" | "days" | "local">) {
         </p>
         <p>
           {t(
-            "지정된 관리자만 원문을 열람하며 열람 이력을 기록합니다. 접수일부터 " +
-              days +
-              "일 동안 보관하고 기한이 지나면 조회를 중단하고 정기 정리 시 삭제합니다. 본인이나 타인의 불필요한 개인정보는 입력하지 마세요.",
-            "Only designated administrators can read originals. Access is logged. Records expire " +
-              days +
-              " days after submission and are deleted during cleanup. Avoid unnecessary personal details.",
-            "原文は指定管理者のみ閲覧でき、閲覧履歴を記録します。受付から" +
-              days +
-              "日後に照会を停止し、定期処理で削除します。不要な個人情報は記載しないでください。",
+            "관리자의 열람 이력을 기록합니다. 보관 기간이 지나면 조회를 중단하고 정기 정리 시 삭제합니다. 본인이나 타인의 불필요한 개인정보는 입력하지 마세요.",
+            "We log administrator access. When the retention period ends, records become unavailable and are deleted during scheduled cleanup. Please omit unnecessary personal details.",
+            "管理者の閲覧履歴を記録します。保管期間が過ぎると閲覧できなくなり、定期処理で削除されます。不要な個人情報は記載しないでください。",
           )}
         </p>
         <p>
@@ -69,7 +88,25 @@ function Policy({ t, days, local }: Pick<Props, "t" | "days" | "local">) {
           )}
         </p>
       </details>
-    </>
+      {!local && (
+        <details className="transfer-notice">
+          <summary>
+            {t(
+              "개인정보 국외 이전 안내",
+              "International transfer of personal information",
+              "個人情報の国外移転について",
+            )}
+          </summary>
+          <p>
+            {t(
+              `제보를 제출하면 제보 내용과 첨부자료, 입력한 이름과 연락처가 제보 처리를 위해 일본으로 전송됩니다. 해당 자료는 일본 도쿄의 Turso 데이터베이스에 암호화하여 접수일부터 ${days}일간 보관합니다.`,
+              `When you submit a report, we transfer the report, attachments and any name or contact details you provide to Japan to process your report. We store this information in encrypted form in a Turso database in Tokyo, Japan, for ${days} days from submission.`,
+              `通報を送信すると、通報への対応に必要な通報内容、添付資料、入力した氏名や連絡先が日本に送信されます。これらの情報は、日本の東京にあるTursoのデータベースに暗号化して受付日から${days}日間保管します。`,
+            )}
+          </p>
+        </details>
+      )}
+    </section>
   );
 }
 function Write({ language, t, days, local, onResult }: { onResult: (id: string) => void } & Props) {
@@ -208,15 +245,6 @@ function Write({ language, t, days, local, onResult }: { onResult: (id: string) 
                 />
               </label>
             </div>
-            <Policy t={t} days={days} local={local} />
-            <label className="check">
-              <input type="checkbox" name="consent" required />
-              {t(
-                "개인정보 수집·이용에 동의합니다. (필수)",
-                "I consent to the collection and use of my details. (Required)",
-                "個人情報の収集・利用に同意します。（必須）",
-              )}
-            </label>
           </section>
         )}
         <label className="field">
@@ -325,11 +353,21 @@ function Write({ language, t, days, local, onResult }: { onResult: (id: string) 
             </label>
           ))}
         </div>
-        {!named && <Policy t={t} days={days} local={local} />}
+        <Policy t={t} days={days} local={local} />
+        {named && (
+          <label className="check">
+            <input type="checkbox" name="consent" required />
+            {t(
+              "개인정보 수집·이용에 동의합니다. (필수)",
+              "I consent to the collection and use of my details. (Required)",
+              "個人情報の収集・利用に同意します。（必須）",
+            )}
+          </label>
+        )}
         <label className="check">
           <input type="checkbox" name="ack" required />
           {t(
-            "제보자 보호 및 정보 처리 안내를 확인했습니다. (필수)",
+            "제보자 보호 및 개인정보 처리 안내를 확인했습니다. (필수)",
             "I have read the privacy and handling notice. (Required)",
             "通報者保護と情報の取扱いを確認しました。（必須）",
           )}

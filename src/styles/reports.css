@@ -534,7 +534,7 @@
 #si-report .policy {
   margin: 18px 0;
   background: #f6f6f5;
-  padding: 15px 18px;
+  padding: 18px 18px 6px;
   border-radius: 4px;
   font-size: 14px;
 }
@@ -545,6 +545,29 @@
 #si-report .policy p {
   margin-top: 12px;
   line-height: 1.7;
+}
+#si-report .policy h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+#si-report .policy-intro {
+  margin: 10px 0 16px;
+}
+#si-report .policy-intro p {
+  margin-top: 3px;
+}
+#si-report .policy details {
+  border-top: 1px solid var(--line);
+}
+#si-report .policy summary {
+  padding: 12px 0;
+  line-height: 1.5;
+}
+#si-report .policy details p:first-of-type {
+  margin-top: 0;
+}
+#si-report .policy details[open] {
+  padding-bottom: 12px;
 }
 #si-report .error {
   color: #a42012;

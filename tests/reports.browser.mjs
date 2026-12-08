@@ -160,6 +160,21 @@ try {
     await page.locator("body").innerText(),
     /테스트 전용 비공개 본문|내부 메모 예시|tester@example.invalid/,
   );
+  assert.equal(await page.locator(".transfer-notice").count(), 0, "Local reports stay on this PC");
+  // Exercise the hosted notice without connecting the test to a production database.
+  await page.route("**/api/reports", async (route) => {
+    if (route.request().postDataJSON()?.action !== "session") return route.continue();
+    await route.fulfill({ json: { user: null, setup: false, local: false, days: 365 } });
+  });
+  const notices = {
+    ko: ["제보자 보호 및 비밀보장", "개인정보 국외 이전 안내", "일본 도쿄"],
+    en: [
+      "Whistleblower protection and confidentiality",
+      "International transfer of personal information",
+      "Tokyo, Japan",
+    ],
+    ja: ["通報者の保護と秘密保持", "個人情報の国外移転について", "東京"],
+  };
   for (const [language, width] of [
     ["ko", 1440],
     ["en", 768],
@@ -169,6 +184,24 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(base + language + "/support/report");
     await page.locator(".modes").waitFor();
+    const [heading, label, city] = notices[language];
+    for (const mode of [0, 1, "guide"]) {
+      if (mode === "guide") await page.locator(".tabs button").first().click();
+      else await page.locator(".modes button").nth(mode).click();
+      const policy = page.locator(".policy:visible");
+      assert.equal(await policy.locator("h3").innerText(), heading);
+      assert.match(await policy.locator(".policy-intro").innerText(), /365/);
+      const transfer = policy.locator(".transfer-notice");
+      const summary = transfer.locator("summary");
+      assert.equal(await summary.innerText(), label);
+      assert.equal(await transfer.locator("p").isVisible(), false);
+      assert.doesNotMatch(await page.locator("body").innerText(), /Turso|도쿄|Tokyo|東京/);
+      await summary.press("Enter");
+      const details = await transfer.locator("p").innerText();
+      assert.ok(details.includes(city) && details.includes("Turso") && details.includes("365"));
+      await summary.click();
+      assert.equal(await transfer.locator("p").isVisible(), false);
+    }
     assert.ok(
       await page.locator("#si-report").evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       language + " " + width,
