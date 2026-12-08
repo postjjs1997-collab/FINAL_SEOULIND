@@ -8,7 +8,6 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { promisify } from "node:util";
-import { TOTP, Secret } from "otpauth";
 import { maxBytes, maxFiles, minPassword, type Upload } from "../src/data/reportTypes.js";
 export class ReportError extends Error {
   constructor(
@@ -64,20 +63,6 @@ export function open<T>(key: Buffer, context: string, value: unknown): T {
   cipher.setAAD(Buffer.from(context));
   cipher.setAuthTag(buf.subarray(-16));
   return JSON.parse(Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8")) as T;
-}
-export function otp(user: string, secret?: string) {
-  return new TOTP({
-    issuer: "Seoul Industry Reports",
-    label: user,
-    secret: secret ? Secret.fromBase32(secret) : new Secret({ size: 20 }),
-  });
-}
-export function counter(user: string, secret: string, code: unknown) {
-  check(typeof code === "string" && /^\d{6}$/.test(code), 401, "auth");
-  const timestamp = Date.now(),
-    delta = otp(user, secret).validate({ token: code, window: 1, timestamp });
-  check(delta !== null, 401, "auth");
-  return Math.floor(timestamp / 30000) + delta;
 }
 export function uploads(input: unknown): Upload[] {
   check(Array.isArray(input) && input.length <= maxFiles);

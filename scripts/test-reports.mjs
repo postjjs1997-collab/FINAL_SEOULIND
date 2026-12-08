@@ -8,7 +8,7 @@ const parent = realpathSync(tmpdir()),
   dir = mkdtempSync(join(parent, "seoulind-fixture-"));
 try {
   const args = process.argv.includes("--browser")
-    ? ["tests/reports.browser.mjs"]
+    ? ["--import", "tsx", "tests/reports.browser.mjs"]
     : ["--import", "tsx", "--test", "tests/reports.test.ts"];
   const run = spawnSync(process.execPath, args, { stdio: "inherit", env: { ...process.env, SI_TEST_ROOT: dir } });
   if (run.error) throw run.error;

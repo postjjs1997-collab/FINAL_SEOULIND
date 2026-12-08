@@ -1,10 +1,8 @@
 import { createClient, type Row, type InStatement } from "@libsql/client";
 import { randomBytes } from "node:crypto";
-import QRCode from "qrcode";
 import type { ReportConfig } from "./reportConfig.js";
 import {
   check,
-  counter,
   digest,
   equal,
   field,
@@ -12,9 +10,7 @@ import {
   keyed,
   matches,
   open,
-  otp,
   password,
-  ReportError,
   seal,
   uploads,
 } from "./reportSecurity.js";
@@ -31,6 +27,8 @@ import {
 } from "../src/data/reportTypes.js";
 
 const schema = [
+  "CREATE TABLE IF NOT EXISTS manager_reset (id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, expires INTEGER NOT NULL)",
+  // Keep legacy columns for existing databases. Password-only accounts leave them empty.
   "CREATE TABLE IF NOT EXISTS manager (id INTEGER PRIMARY KEY CHECK(id=1),user TEXT NOT NULL,pass TEXT NOT NULL,otp TEXT NOT NULL,last_step INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY,expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY,created INTEGER NOT NULL,pass TEXT NOT NULL,summary TEXT NOT NULL,body TEXT NOT NULL,result TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1)",
@@ -47,7 +45,6 @@ type Body = Pick<Detail, "name" | "contact" | "message" | "files" | "note"> & {
   days: number;
 };
 type Header = Pick<Summary, "named" | "title" | "kind" | "fileCount" | "status">;
-type Setup = { user: string; secret: string; expires: number };
 type Context = { client: string; token: string; cookie: (token: string, maxAge: number) => void };
 const lifetime = 3600;
 const audit = (id: string, actor: string, event: string): InStatement => ({
@@ -86,6 +83,7 @@ export function createReports(config: ReportConfig) {
         { sql: "DELETE FROM reports WHERE created<=?", args: [cutoff] },
         { sql: "DELETE FROM sessions WHERE expires<=?", args: [now] },
         { sql: "DELETE FROM limits WHERE expires<=?", args: [now] },
+        { sql: "DELETE FROM manager_reset WHERE expires<=?", args: [now] },
       ],
       "write",
     );
@@ -111,9 +109,17 @@ export function createReports(config: ReportConfig) {
     );
     return row ? String(row.user) : null;
   }
-  async function signIn(ctx: Context) {
+  async function signIn(ctx: Context, user: string, verifier: string) {
     const token = randomBytes(32).toString("base64url");
-    await run("INSERT INTO sessions VALUES(?,?)", digest(token), Date.now() + lifetime * 1000);
+    // A reset racing a login must not leave a session for the old password.
+    const created = await run(
+      "INSERT INTO sessions SELECT ?,? FROM manager WHERE id=1 AND user=? AND pass=? AND otp=''",
+      digest(token),
+      Date.now() + lifetime * 1000,
+      user,
+      verifier,
+    );
+    check(created.rowsAffected === 1, 401, "auth");
     ctx.cookie(token, lifetime);
     return { ok: true };
   }
@@ -130,7 +136,11 @@ export function createReports(config: ReportConfig) {
     try {
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: { Authorization: "Bearer " + mailKey, "Content-Type": "application/json", "Idempotency-Key": id },
+        headers: {
+          Authorization: "Bearer " + mailKey,
+          "Content-Type": "application/json",
+          "Idempotency-Key": id,
+        },
         body: JSON.stringify({
           from,
           to: [to],
@@ -159,52 +169,56 @@ export function createReports(config: ReportConfig) {
       ctx.cookie("", 0);
       return { ok: true };
     }
-    if (action === "enroll" || action === "setup") {
+    if (action === "setup") {
       await limit("setup", ctx.client, 15);
       check(!(await admin()), 409, "configured");
       const code = config.setupCode();
       check(code.length >= 20 && typeof b.code === "string" && equal(code, b.code.trim()), 401, "setup");
-      if (action === "enroll") {
-        const user = field(b.user, 60);
-        check(/^[\p{L}\p{N}_.@-]{3,60}$/u.test(user));
-        const token = otp(user);
-        return {
-          qr: await QRCode.toDataURL(token.toString(), { width: 224, margin: 2 }),
-          secret: token.secret.base32,
-          challenge: seal(key, "enrollment", { user, secret: token.secret.base32, expires: Date.now() + 600000 }),
-        };
-      }
-      let setup: Setup;
-      try {
-        setup = open<Setup>(key, "enrollment", field(b.challenge, 2000));
-      } catch {
-        throw new ReportError(401, "setup");
-      }
-      check(setup.expires > Date.now(), 401, "setup");
-      const step = counter(setup.user, setup.secret, b.otp);
+      const user = field(b.user, 60);
+      check(/^[\p{L}\p{N}_.@-]{3,60}$/u.test(user));
+      const verifier = await hashPassword(password(b.password));
       const created = await run(
-        "INSERT OR IGNORE INTO manager VALUES(1,?,?,?,?)",
-        setup.user,
-        await hashPassword(password(b.password)),
-        seal(key, "otp", setup.secret),
-        step,
+        "INSERT OR IGNORE INTO manager(id,user,pass,otp,last_step) VALUES(1,?,?,'',0)",
+        user,
+        verifier,
       );
       check(created.rowsAffected === 1, 409, "configured");
       config.finishSetup();
-      return signIn(ctx);
+      return signIn(ctx, user, verifier);
+    }
+    if (action === "resetPassword") {
+      await limit("reset", ctx.client, 10);
+      const token = digest(field(b.reset, 64));
+      const valid = await first(
+        "SELECT id FROM manager_reset WHERE id=1 AND digest=? AND expires>?",
+        token,
+        Date.now(),
+      );
+      check(valid, 401, "reset");
+      const verifier = await hashPassword(password(b.password));
+      // All writes are conditional so a replay cannot invalidate a newer session.
+      const now = Date.now();
+      const allowed = "EXISTS(SELECT 1 FROM manager_reset WHERE id=1 AND digest=? AND expires>?)";
+      const [changed] = await db.batch(
+        [
+          {
+            sql: "UPDATE manager SET user='admin',pass=?,otp='',last_step=0 WHERE id=1 AND " + allowed,
+            args: [verifier, token, now],
+          },
+          { sql: "DELETE FROM sessions WHERE " + allowed, args: [token, now] },
+          { sql: "DELETE FROM manager_reset WHERE id=1 AND digest=? AND expires>?", args: [token, now] },
+        ],
+        "write",
+      );
+      check(changed.rowsAffected === 1, 401, "reset");
+      return signIn(ctx, "admin", verifier);
     }
     if (action === "login") {
       await limit("login", ctx.client, 10);
       const row = await admin();
       const valid = await matches(fieldPassword(b.password), String(row?.pass ?? ""));
-      check(row && valid && b.user === row.user, 401, "auth");
-      const step = counter(String(row.user), open<string>(key, "otp", row.otp), b.otp);
-      check(
-        (await run("UPDATE manager SET last_step=? WHERE id=1 AND last_step<?", step, step)).rowsAffected === 1,
-        401,
-        "auth",
-      );
-      return signIn(ctx);
+      check(row && row.otp === "" && valid && b.user === row.user, 401, "auth");
+      return signIn(ctx, String(row.user), String(row.pass));
     }
     if (action === "submit") {
       await limit("submit", ctx.client, 20);
@@ -291,8 +305,9 @@ export function createReports(config: ReportConfig) {
     if (action === "file") {
       const index = Number(b.index);
       check(Number.isInteger(index) && index >= 0 && index < body.files.length);
-      const parts = (await run("SELECT part,data FROM evidence WHERE id=? AND idx=? ORDER BY part", id, index))
-        .rows;
+      const parts = (
+        await run("SELECT part,data FROM evidence WHERE id=? AND idx=? ORDER BY part", id, index)
+      ).rows;
       check(parts.length, 404, "missing");
       const data = parts.map((p) => open<string>(key, id + "/" + index + "/" + p.part, p.data)).join("");
       await db.execute(audit(id, user, "download"));

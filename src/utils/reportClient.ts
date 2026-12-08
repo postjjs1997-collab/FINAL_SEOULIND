@@ -24,9 +24,14 @@ export const states = (t: Translate): Record<ReportState, string> => ({
 export function errorText(e: unknown, t: Translate) {
   const errors: Record<string, string> = {
     auth: t(
-      "아이디, 비밀번호, 인증번호를 확인해 주세요. 이미 사용한 인증번호라면 다음 번호를 기다려 주세요.",
-      "Check your credentials and use a fresh authenticator code.",
-      "ID、パスワードと未使用の認証コードを確認してください。",
+      "아이디와 비밀번호를 확인해 주세요.",
+      "Check your ID and password.",
+      "IDとパスワードをご確認ください。",
+    ),
+    reset: t(
+      "사용했거나 만료된 재설정 링크입니다. 새 링크를 발급해 주세요.",
+      "This reset link is invalid or expired. Request a new link.",
+      "再設定リンクは無効か期限切れです。新しいリンクを発行してください。",
     ),
     setup: t(
       "최초 설정 코드가 틀렸거나 등록 시간이 만료되었습니다. 처음부터 다시 진행해 주세요.",

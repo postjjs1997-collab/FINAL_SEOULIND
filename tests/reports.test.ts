@@ -9,7 +9,7 @@ import { createClient } from "@libsql/client";
 import { localConfig } from "../server/reportConfig";
 import { createReports } from "../server/reports";
 import { reportHttp } from "../server/reportHttp";
-import { otp } from "../server/reportSecurity";
+import { issueReset } from "../scripts/reset-manager";
 import { migrateManager } from "../scripts/migrate-manager";
 import type { Detail } from "../src/data/reportTypes";
 
@@ -69,16 +69,8 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
   await assert.rejects(send("result", { id, password: "wrong" }), /lookup/);
   for (const action of ["detail", "list", "file", "update"])
     await assert.rejects(send(action, { id }), /session/);
-  await assert.rejects(send("enroll", { user, code: "invalid" }), /setup/);
-  const enrollment = (await send("enroll", { user, code })) as { secret: string; challenge: string };
-  const auth = otp(user, enrollment.secret);
-  const now = Date.now();
-  await send("setup", {
-    code,
-    password,
-    challenge: enrollment.challenge,
-    otp: auth.generate({ timestamp: now - 30000 }),
-  });
+  await assert.rejects(send("setup", { user, code: "invalid", password }), /setup/);
+  await send("setup", { user, code, password });
   assert.equal(existsSync(join(dir, "first-setup.txt")), false);
   const destination = { ...localConfig(join(dir, "destination")), days: 365 };
   assert.equal(await migrateManager(config, destination), "created");
@@ -92,7 +84,7 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
       local: true,
       days: 365,
     });
-    await migrated.handle({ action: "login", user, password, otp: auth.generate() }, other);
+    await migrated.handle({ action: "login", user, password }, other);
     const list = (await migrated.handle({ action: "list" }, other)) as { items: unknown[] };
     assert.equal(list.items.length, 0);
     const targetDb = createClient({ url: destination.url });
@@ -106,13 +98,11 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
   } finally {
     migrated.close();
   }
-  await assert.rejects(send("enroll", { user, code }), /configured/);
+  await assert.rejects(send("setup", { user, code, password }), /configured/);
   await send("logout");
   await assert.rejects(send("list"), /session/);
-  await assert.rejects(send("login", { user, password, otp: "invalid" }), /auth/);
-  const current = auth.generate();
-  await send("login", { user, password, otp: current });
-  await assert.rejects(send("login", { user, password, otp: current }), /auth/);
+  await assert.rejects(send("login", { user, password: "incorrect" }), /auth/);
+  await send("login", { user, password });
   assert.equal(((await send("list")) as { items: unknown[] }).items.length, 2);
   const detail = (await send("detail", { id })) as Detail;
   assert.equal(detail.name, "");
@@ -158,9 +148,34 @@ test("private report lifecycle, persistence, access separation and expiry", asyn
     base.title,
     "private internal note",
     "example@example.invalid",
-    enrollment.secret,
   ])
     assert.ok(!raw.includes(s));
+  let reset = "";
+  const save = (link: string) => {
+    reset = new URL(link).hash.slice(7);
+  };
+  await db.execute("UPDATE manager SET otp='legacy',last_step=123");
+  await issueReset(config, save);
+  await assert.rejects(send("list"), /session/);
+  await assert.rejects(send("login", { user, password }), /auth/);
+  await send("login", { user: "admin", password });
+  const expired = reset;
+  await db.execute("UPDATE manager_reset SET expires=0");
+  await assert.rejects(send("resetPassword", { reset: expired, password }), /reset/);
+  await issueReset(config, save);
+  await assert.rejects(send("resetPassword", { reset: expired, password }), /reset/);
+  await assert.rejects(send("resetPassword", { reset, password: "admin" }), /invalid/);
+  await send("login", { user: "admin", password });
+  const oldSession = ctx.token;
+  const next = randomBytes(20).toString("hex");
+  await send("resetPassword", { reset, password: next });
+  assert.equal(await service.session({ token: oldSession }), null);
+  await assert.rejects(send("resetPassword", { reset, password }), /reset/);
+  assert.equal(await service.session(ctx), "admin");
+  await send("logout");
+  await assert.rejects(send("login", { user: "admin", password }), /auth/);
+  await send("login", { user: "admin", password: next });
+  assert.equal(((await send("detail", { id })) as Detail).message, base.message);
   await send("logout");
   await assert.rejects(send("file", { id, index: 0 }), /session/);
   await db.execute({ sql: "UPDATE reports SET created=0 WHERE id=?", args: [id] });

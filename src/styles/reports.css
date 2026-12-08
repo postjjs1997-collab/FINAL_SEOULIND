@@ -586,13 +586,6 @@
 #si-report .login h1 {
   font-size: 29px;
 }
-#si-report .enroll {
-  margin: 20px 0;
-}
-#si-report .enroll img {
-  max-width: 100%;
-  margin: auto;
-}
 #si-report .receipt {
   display: block;
   font: 700 clamp(16px, 2vw, 23px)/1.5 monospace;

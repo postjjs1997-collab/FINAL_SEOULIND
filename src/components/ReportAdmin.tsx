@@ -12,13 +12,21 @@ import {
 import { errorText, kinds, prettyId, request, states, type Translate } from "../utils/reportClient";
 
 type Props = { session: Session; refresh: () => Promise<void>; t: Translate };
-type Enrollment = { qr: string; secret: string; challenge: string };
 const date = (n: number) => new Date(n).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
 export function Login({ session, refresh, t }: Props) {
-  const [entry, setEntry] = useState<Enrollment | null>(null),
+  const [reset] = useState(() => /^#reset=([\w-]{43})$/.exec(window.location.hash)?.[1] ?? ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const setup = session.setup;
+  const setup = session.setup && !reset;
+  const changing = setup || !!reset;
+  useEffect(() => {
+    if (reset)
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+  }, [reset]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -26,18 +34,13 @@ export function Login({ session, refresh, t }: Props) {
     setBusy(true);
     setError("");
     try {
-      if (setup && !entry) {
-        setEntry(await request<Enrollment>("enroll", { code: fd.get("code"), user: fd.get("user") }));
-        return;
-      }
-      if (setup && fd.get("password") !== fd.get("confirm")) throw Error("mismatch");
-      await request(setup ? "setup" : "login", {
+      if (changing && fd.get("password") !== fd.get("confirm")) throw Error("mismatch");
+      await request(reset ? "resetPassword" : setup ? "setup" : "login", {
         user: fd.get("user"),
         password: fd.get("password"),
-        otp: fd.get("otp"),
-        ...(entry ? { challenge: entry.challenge, code: fd.get("code") } : {}),
+        ...(setup ? { code: fd.get("code") } : {}),
+        ...(reset ? { reset } : {}),
       });
-      setEntry(null);
       await refresh();
     } catch (e) {
       setError(errorText(e, t));
@@ -49,9 +52,11 @@ export function Login({ session, refresh, t }: Props) {
     <div className="login">
       <div className="tag">PRIVATE · ADMIN</div>
       <h1>
-        {setup
-          ? t("서울산업 관리자 최초 설정", "Set up site administration", "管理者の初期設定")
-          : t("서울산업 관리자 로그인", "Seoul Industry admin sign-in", "管理者ログイン")}
+        {reset
+          ? t("관리자 비밀번호 재설정", "Reset administrator password", "管理者パスワードの再設定")
+          : setup
+            ? t("서울산업 관리자 최초 설정", "Set up site administration", "管理者の初期設定")
+            : t("서울산업 관리자 로그인", "Seoul Industry admin sign-in", "管理者ログイン")}
       </h1>
       <p className="sub">
         {t(
@@ -86,7 +91,7 @@ export function Login({ session, refresh, t }: Props) {
           {setup && (
             <label className="field">
               {t("최초 설정 코드", "Setup code", "初期設定コード")}
-              <input type="password" name="code" required autoComplete="off" readOnly={!!entry} />
+              <input type="password" name="code" required autoComplete="off" />
             </label>
           )}
           <label className="field">
@@ -97,7 +102,8 @@ export function Login({ session, refresh, t }: Props) {
               minLength={3}
               maxLength={60}
               autoComplete="username"
-              readOnly={!!entry}
+              readOnly={!!reset}
+              defaultValue={reset ? "admin" : undefined}
               placeholder={
                 setup
                   ? t(
@@ -109,55 +115,25 @@ export function Login({ session, refresh, t }: Props) {
               }
             />
           </label>
-          {entry && (
-            <div className="enroll">
-              <h3>{t("인증 앱 등록", "Connect an authenticator", "認証アプリの登録")}</h3>
-              <p>
-                {t(
-                  "휴대폰의 Google 또는 Microsoft Authenticator에서 QR을 스캔한 뒤 10분 안에 등록해 주세요. QR과 등록 키는 공유하지 마세요.",
-                  "Scan with your authenticator app and finish within 10 minutes. Keep the QR and key private.",
-                  "認証アプリでQRを読み取り、10分以内に登録してください。QRとキーは共有しないでください。",
-                )}
-              </p>
-              <img src={entry.qr} alt={t("인증 앱 등록 QR", "Authenticator QR", "認証用QR")} />
-              <details>
-                <summary>{t("수동 등록 키 보기", "Show manual key", "手動登録キー")}</summary>
-                <code>{entry.secret}</code>
-              </details>
-            </div>
-          )}
-          {(!setup || entry) && (
-            <>
-              <label className="field">
-                {t("비밀번호", "Password", "パスワード")}
-                <input
-                  type="password"
-                  name="password"
-                  required
-                  minLength={minPassword}
-                  maxLength={128}
-                  autoComplete={setup ? "new-password" : "current-password"}
-                  placeholder={setup ? t("12자 이상", "At least 12 characters", "12文字以上") : ""}
-                />
-              </label>
-              {setup && (
-                <label className="field">
-                  {t("비밀번호 확인", "Confirm password", "再入力")}
-                  <input type="password" name="confirm" autoComplete="new-password" required maxLength={128} />
-                </label>
-              )}
-              <label className="field">
-                {t("인증 앱 번호 6자리", "6-digit authenticator code", "認証コード（6桁）")}
-                <input
-                  name="otp"
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  autoComplete="one-time-code"
-                />
-              </label>
-            </>
+          <label className="field">
+            {changing
+              ? t("새 비밀번호", "New password", "新しいパスワード")
+              : t("비밀번호", "Password", "パスワード")}
+            <input
+              type="password"
+              name="password"
+              required
+              minLength={minPassword}
+              maxLength={128}
+              autoComplete={changing ? "new-password" : "current-password"}
+              placeholder={changing ? t("12자 이상", "At least 12 characters", "12文字以上") : ""}
+            />
+          </label>
+          {changing && (
+            <label className="field">
+              {t("비밀번호 확인", "Confirm password", "再入力")}
+              <input type="password" name="confirm" autoComplete="new-password" required maxLength={128} />
+            </label>
           )}
           {error && (
             <p className="error" role="alert">
@@ -165,24 +141,12 @@ export function Login({ session, refresh, t }: Props) {
             </p>
           )}
           <div className="actions">
-            {entry && (
-              <button
-                type="button"
-                className="minor"
-                onClick={() => {
-                  setEntry(null);
-                  setError("");
-                }}
-              >
-                {t("처음부터", "Start over", "やり直す")}
-              </button>
-            )}
             <button className="cta">
-              {setup
-                ? entry
+              {reset
+                ? t("저장하고 로그인", "Save and sign in", "保存してログイン")
+                : setup
                   ? t("등록하고 로그인", "Finish setup", "登録してログイン")
-                  : t("인증 앱 연결", "Connect authenticator", "認証アプリを連携")
-                : t("로그인", "Sign in", "ログイン")}
+                  : t("로그인", "Sign in", "ログイン")}
             </button>
           </div>
         </fieldset>

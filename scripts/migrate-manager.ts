@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import { pathToFileURL } from "node:url";
 import { hostedConfig, localConfig, type ReportConfig } from "../server/reportConfig.js";
 import { createReports } from "../server/reports.js";
-import { open, seal, equal } from "../server/reportSecurity.js";
+import { equal } from "../server/reportSecurity.js";
 
 // Only the registered manager is portable. Never export a session or log account material.
 export async function migrateManager(source: ReportConfig, target: ReportConfig) {
@@ -12,28 +12,23 @@ export async function migrateManager(source: ReportConfig, target: ReportConfig)
   const remote = createClient({ url: target.url, authToken: target.authToken });
   const service = createReports({ ...target, setupCode: () => "" });
   try {
-    const select = "SELECT user,pass,otp,last_step FROM manager WHERE id=1";
+    const select = "SELECT user,pass,otp FROM manager WHERE id=1";
     const row = (await local.execute(select)).rows[0];
     if (!row) throw Error("Local manager is missing");
-    const secret = open<string>(source.key, "otp", row.otp);
+    if (row.otp) throw Error("Reset the legacy account before migration");
     await service.init();
     const [insert, check] = await remote.batch(
       [
         {
           sql: "INSERT OR IGNORE INTO manager(id,user,pass,otp,last_step) VALUES(1,?,?,?,?)",
-          args: [row.user, row.pass, seal(target.key, "otp", secret), row.last_step],
+          args: [row.user, row.pass, "", 0],
         },
         select,
       ],
       "write",
     );
     const saved = check.rows[0];
-    if (
-      !saved ||
-      saved.user !== row.user ||
-      !equal(String(saved.pass), String(row.pass)) ||
-      !equal(open<string>(target.key, "otp", saved.otp), secret)
-    )
+    if (!saved || saved.user !== row.user || !equal(String(saved.pass), String(row.pass)) || saved.otp !== "")
       throw Error("Different manager already registered. No account was replaced.");
     return insert.rowsAffected === 1 ? "created" : "unchanged";
   } finally {
